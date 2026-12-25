@@ -143,9 +143,9 @@ fun YarMadarScreen(){
                 }){Text(if(updateInfo==null)"باشه" else if(updateInfo?.requiresManualInstall==true)"باز کردن گیت‌هاب" else "دانلود و نصب")}},
                 dismissButton={if(updateInfo!=null)TextButton(onClick={updateNotice=null;updateInfo=null}){Text("بعداً")}}
             )
-            if(showEditor) TaskEditor(editing,{showEditor=false}){title,time,alarm->
+            if(showEditor) TaskEditor(editing,{showEditor=false}){title,time,alarm,repeat->
                 val old=editing
-                val item=TaskItem(old?.id?:System.currentTimeMillis(),title,time,alarm,false)
+                val item=TaskItem(old?.id?:System.currentTimeMillis(),title,time,alarm,false,repeat)
                 if(old!=null)ReminderScheduler.cancel(context,old)
                 persist(if(old==null)tasks+item else tasks.map{if(it.id==old.id)item else it})
                 ReminderScheduler.schedule(context,item)
@@ -194,7 +194,7 @@ private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->
                 Spacer(Modifier.height(5.dp))
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Icon(Icons.Default.CalendarMonth,null,tint=Muted,modifier=Modifier.size(14.dp));Spacer(Modifier.width(4.dp));Text(persianDateText(task.time,false,true),fontSize=11.sp,color=Muted)
-                    if(task.hasAlarm&&!task.done){Spacer(Modifier.width(8.dp));Icon(Icons.Default.Alarm,null,tint=Color(0xFFB47A36),modifier=Modifier.size(14.dp));Spacer(Modifier.width(3.dp));Text("یادآور",fontSize=11.sp,color=Color(0xFF9A692E))}
+                    if(task.hasAlarm&&!task.done){Spacer(Modifier.width(8.dp));Icon(Icons.Default.Alarm,null,tint=Color(0xFFB47A36),modifier=Modifier.size(14.dp));Spacer(Modifier.width(3.dp));Text("زنگ",fontSize=11.sp,color=Color(0xFF9A692E))};if(task.repeat!="هرگز"){Spacer(Modifier.width(7.dp));Text(task.repeat,fontSize=10.sp,color=Green)}
                 }
             }
             IconButton(onClick=onEdit){Icon(Icons.Default.Edit,"ویرایش",tint=Muted,modifier=Modifier.size(19.dp))}
@@ -220,6 +220,8 @@ private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,
     var title by remember{mutableStateOf(initial?.title?:"")}
     var time by remember{mutableLongStateOf(initial?.time?:System.currentTimeMillis()+3600000L)}
     var alarm by remember{mutableStateOf(initial?.hasAlarm?:true)}
+    var repeat by remember{mutableStateOf(initial?.repeat?:"هرگز")}
+    var repeatExpanded by remember{mutableStateOf(false)}
     AlertDialog(onDismissRequest=onDismiss,shape=RoundedCornerShape(26.dp),title={Text(if(initial==null)"کار تازه" else "ویرایش کار",fontWeight=FontWeight.Bold,fontSize=20.sp)},
         text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
             OutlinedTextField(value=title,onValueChange={title=it},label={Text("عنوان کار")},placeholder={Text("مثلاً تماس با پزشک")},singleLine=true,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth())
@@ -233,8 +235,18 @@ private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,
             },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.Alarm,null);Spacer(Modifier.width(8.dp));Text(persianTime(time))}
             Surface(color=Mint,shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.NotificationsActive,null,tint=Green);Spacer(Modifier.width(8.dp));Text("زنگ ساعت",Modifier.weight(1f),fontSize=14.sp);Switch(checked=alarm,onCheckedChange={alarm=it})}}
             Text("در زمان تعیین‌شده، زنگ مثل ساعت پخش می‌شود.",fontSize=11.sp,color=Muted)
+            Box {
+                OutlinedButton(onClick={repeatExpanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){
+                    Icon(Icons.Default.Repeat,null);Spacer(Modifier.width(8.dp));Text("تکرار: $repeat")
+                }
+                DropdownMenu(expanded=repeatExpanded,onDismissRequest={repeatExpanded=false}){
+                    listOf("هرگز","روزانه","هفتگی","ماهانه").forEach{choice->
+                        DropdownMenuItem(text={Text(choice)},onClick={repeat=choice;repeatExpanded=false})
+                    }
+                }
+            }
         }},
-        confirmButton={Button(enabled=title.isNotBlank(),onClick={onSave(title.trim(),time,alarm)},shape=RoundedCornerShape(13.dp)){Text("ذخیره کار")}},
+        confirmButton={Button(enabled=title.isNotBlank(),onClick={onSave(title.trim(),time,alarm,repeat)},shape=RoundedCornerShape(13.dp)){Text("ذخیره کار")}},
         dismissButton={TextButton(onClick=onDismiss){Text("انصراف")}}
     )
 }
