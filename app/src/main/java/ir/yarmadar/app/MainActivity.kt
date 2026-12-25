@@ -107,7 +107,7 @@ fun YarMadarScreen(){
                     if(visible.isEmpty()) item{EmptyState(filter)}
                     else items(visible,key={it.id}){task->
                         TaskCard(task,
-                            onDone={val changed=task.copy(done=!task.done);if(changed.done)ReminderScheduler.cancel(context,task) else ReminderScheduler.schedule(context,changed);persist(tasks.map{if(it.id==task.id)changed else it}),
+                            onDone={val changed=task.copy(done=!task.done);if(changed.done)ReminderScheduler.cancel(context,task) else ReminderScheduler.schedule(context,changed);persist(tasks.map{if(it.id==task.id)changed else it})},
                             onEdit={editing=task;showEditor=true},
                             onDelete={ReminderScheduler.cancel(context,task);persist(tasks.filterNot{it.id==task.id})})
                     }
