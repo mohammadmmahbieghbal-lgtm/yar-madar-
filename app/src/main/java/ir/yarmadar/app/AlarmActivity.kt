@@ -32,7 +32,7 @@ class AlarmActivity:ComponentActivity(){
   setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF28745C))){Column(Modifier.fillMaxSize().background(Color(0xFF183D32)).padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
    Icon(Icons.Default.Alarm,null,tint=Color.White,modifier=Modifier.size(76.dp));Spacer(Modifier.height(24.dp))
    Text("وقت انجام کاره!",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(16.dp));Text(title,color=Color.White,fontSize=20.sp);Spacer(Modifier.height(42.dp))
-   Button(onClick={stopAlarm();ReminderScheduler.schedule(this@AlarmActivity,TaskItem(id,title,System.currentTimeMillis()+300000L,true));finish()},modifier=Modifier.fillMaxWidth().height(56.dp),shape=RoundedCornerShape(18.dp)){Text("چرت ۵ دقیقه‌ای",fontSize=17.sp)}
+   Button(onClick={stopAlarm();ReminderScheduler.scheduleSnooze(this@AlarmActivity,TaskItem(id,title,System.currentTimeMillis()+300000L,true));finish()},modifier=Modifier.fillMaxWidth().height(56.dp),shape=RoundedCornerShape(18.dp)){Text("چرت ۵ دقیقه‌ای",fontSize=17.sp)}
    Spacer(Modifier.height(14.dp));OutlinedButton(onClick={stopAlarm();finish()},modifier=Modifier.fillMaxWidth().height(56.dp),shape=RoundedCornerShape(18.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=Color.White)){Text("خاموش کردن زنگ",fontSize=17.sp)}
   }}}
  }
