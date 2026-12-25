@@ -2,13 +2,14 @@ package ir.yarmadar.app
 
 import android.content.Context
 import android.icu.util.Calendar
-import android.icu.util.PersianCalendar
+import android.icu.util.ULocale
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.NumberPicker
-import android.widget.TextView
 import android.app.AlertDialog
 import java.util.Locale
+
+private fun persianCalendar() = Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
 
 private val persianMonths = arrayOf("فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند")
 private val persianWeekdays = arrayOf("یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه")
@@ -18,7 +19,7 @@ fun persianDigits(value: String): String = value.map { ch ->
 }.joinToString("")
 
 fun persianTime(time: Long): String {
-    val c = PersianCalendar().apply { timeInMillis = time }
+    val c = persianCalendar().apply { timeInMillis = time }
     return persianDigits(String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
 }
 
