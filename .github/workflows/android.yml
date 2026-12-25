@@ -30,6 +30,12 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: yar-madar-debug-keystore-v1
+      - name: Generate stable Android debug key if missing
+        run: |
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
       - name: Build release APK
         run: |
           gradle assembleDebug -PAPP_VERSION_CODE=${GITHUB_RUN_NUMBER}
