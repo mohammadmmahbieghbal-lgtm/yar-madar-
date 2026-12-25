@@ -16,6 +16,13 @@ object TaskStore {
  private const val PREFS="yar_madar"; private const val KEY="tasks"
  fun load(context:Context):MutableList<TaskItem>{ val a=JSONArray(context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(KEY,"[]")?:"[]"); return MutableList(a.length()){i->val o=a.getJSONObject(i);TaskItem(o.getLong("id"),o.getString("title"),o.getLong("time"),o.optBoolean("alarm"),o.optBoolean("done"), o.optString("repeat", "هرگز"))} }
  fun save(context:Context,tasks:List<TaskItem>){val a=JSONArray();tasks.forEach{t->a.put(JSONObject().put("id",t.id).put("title",t.title).put("time",t.time).put("alarm",t.hasAlarm).put("done",t.done).put("repeat",t.repeat))};context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putString(KEY,a.toString()).apply()}
+ fun exportJson(context:Context):String=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(KEY,"[]")?:"[]"
+ fun importJson(context:Context,json:String):MutableList<TaskItem>{
+  val a=JSONArray(json)
+  val imported=MutableList(a.length()){i->val o=a.getJSONObject(i);TaskItem(o.getLong("id"),o.getString("title"),o.getLong("time"),o.optBoolean("alarm"),o.optBoolean("done"),o.optString("repeat","هرگز"))}
+  save(context,imported)
+  return imported
+ }
 }
 object ReminderScheduler {
  fun schedule(context:Context,task:TaskItem){
