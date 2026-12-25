@@ -10,6 +10,7 @@ import android.widget.Toast
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -72,7 +74,22 @@ fun YarMadarScreen(){
     var selectedCalendarDate by remember{mutableStateOf<Long?>(null)}
     var updateInfo by remember{mutableStateOf<AppUpdate?>(null)}
     var updateNotice by remember{mutableStateOf<String?>(null)}
+    var showSettings by remember{mutableStateOf(false)}
+    var darkMode by remember{mutableStateOf(context.getSharedPreferences("yar_madar_ui",0).getBoolean("dark",false))}
     val scope= rememberCoroutineScope()
+    val backupLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri!=null) try{context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(TaskStore.exportJson(context))};Toast.makeText(context,"نسخه پشتیبان ذخیره شد",Toast.LENGTH_SHORT).show()}catch(e:Exception){Toast.makeText(context,"ذخیره پشتیبان ناموفق بود",Toast.LENGTH_LONG).show()}
+    }
+    val restoreLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null) try{
+            val json=context.contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:throw IOException("empty")
+            tasks.forEach{ReminderScheduler.cancel(context,it)}
+            val restored=TaskStore.importJson(context,json)
+            tasks=restored.sortedBy{it.time}
+            ReminderScheduler.rescheduleAll(context)
+            Toast.makeText(context,"اطلاعات بازیابی شد",Toast.LENGTH_SHORT).show()
+        }catch(e:Exception){Toast.makeText(context,"فایل پشتیبان معتبر نیست",Toast.LENGTH_LONG).show()}
+    }
     fun persist(list:List<TaskItem>){tasks=list.sortedBy{it.time};TaskStore.save(context,tasks)}
     val today=Calendar.getInstance()
     val todayTasks=tasks.filter{sameDay(it.time,today)}
@@ -85,19 +102,16 @@ fun YarMadarScreen(){
         else->tasks
     }
     MaterialTheme(
-        colorScheme=lightColorScheme(primary=Green,onPrimary=Color.White,secondary=Color(0xFFDAA66B),background=Canvas,surface=Color.White,onSurface=Ink,onSurfaceVariant=Muted),
+        colorScheme=if(darkMode) darkColorScheme(primary=Color(0xFF70C5A0),onPrimary=Color(0xFF09251A),secondary=Color(0xFFDAA66B),background=Color(0xFF101A17),surface=Color(0xFF1C2A25),onSurface=Color(0xFFE5F1EA),onSurfaceVariant=Color(0xFFB0BFB6)) else lightColorScheme(primary=Green,onPrimary=Color.White,secondary=Color(0xFFDAA66B),background=Canvas,surface=Color.White,onSurface=Ink,onSurfaceVariant=Muted),
         shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp),extraLarge=RoundedCornerShape(30.dp))
     ){
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,androidx.compose.material3.LocalTextStyle provides TextStyle(fontFamily=Vazirmatn)){
-            Scaffold(containerColor=Canvas,floatingActionButton={
+            Scaffold(containerColor=if(darkMode)Color(0xFF101A17) else Canvas,floatingActionButton={
                 ExtendedFloatingActionButton(onClick={editing=null;showEditor=true},containerColor=Green,contentColor=Color.White,shape=RoundedCornerShape(18.dp),icon={Icon(Icons.Default.Add,null)},text={Text("افزودن کار",fontWeight=FontWeight.Bold)})
             }){padding->
                 LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
                     item{Header(remaining,completed,todayTasks.size,
-                        onSettings={
-                            if(Build.VERSION.SDK_INT>=31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.packageName)))
-                            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))
-                        },
+                        onSettings={showSettings=true},
                         onUpdate={
                             updateInfo=null
                             updateNotice="در حال بررسی نسخه جدید…"
@@ -117,7 +131,7 @@ fun YarMadarScreen(){
                     }
                     item{
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            Column(Modifier.weight(1f)){Text("برنامه‌ها",fontSize=21.sp,fontWeight=FontWeight.Bold,color=Ink);Text("همه کارهایت را یک‌جا ببین",fontSize=13.sp,color=Muted)}
+                            Column(Modifier.weight(1f)){Text("برنامه‌ها",fontSize=21.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface);Text("همه کارهایت را یک‌جا ببین",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
                             Surface(color=Mint,shape=RoundedCornerShape(12.dp)){Text("${tasks.size} کار",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=Green,fontSize=12.sp,fontWeight=FontWeight.Bold)}
                         }
                         Spacer(Modifier.height(12.dp))
@@ -136,6 +150,19 @@ fun YarMadarScreen(){
                     }
                 }
             }
+            if(showSettings) AlertDialog(
+                onDismissRequest={showSettings=false},
+                title={Text("تنظیمات یار مادر",fontWeight=FontWeight.Bold)},
+                text={Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){Text("حالت تاریک",Modifier.weight(1f));Switch(checked=darkMode,onCheckedChange={darkMode=it;context.getSharedPreferences("yar_madar_ui",0).edit().putBoolean("dark",it).apply()})}
+                    Text("پشتیبان‌گیری و بازیابی",fontWeight=FontWeight.Bold)
+                    Text("یک فایل از همه کارها و تنظیمات تکرارشان ذخیره کن یا آن را بازیابی کن.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick={backupLauncher.launch("yar-madar-backup.json")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.SaveAlt,null);Spacer(Modifier.width(8.dp));Text("ساخت نسخه پشتیبان")}
+                    OutlinedButton(onClick={restoreLauncher.launch(arrayOf("application/json","text/*"))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Restore,null);Spacer(Modifier.width(8.dp));Text("بازیابی نسخه پشتیبان")}
+                    OutlinedButton(onClick={if(Build.VERSION.SDK_INT>=31)context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.packageName))) else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Alarm,null);Spacer(Modifier.width(8.dp));Text("مجوز زنگ ساعت")}
+                }},
+                confirmButton={TextButton(onClick={showSettings=false}){Text("بستن")}}
+            )
             if(updateNotice!=null) AlertDialog(
                 onDismissRequest={updateNotice=null;updateInfo=null},
                 title={Text(if(updateInfo==null)"به‌روزرسانی یار مادر" else "نسخه جدید آماده است",fontWeight=FontWeight.Bold)},
@@ -164,7 +191,7 @@ fun YarMadarScreen(){
 private fun MonthlyCalendarCard(tasks:List<TaskItem>,selected:Long?,onSelect:(Long)->Unit){
     var monthTime by remember{mutableLongStateOf(jalaliMonthShift(System.currentTimeMillis(),0))}
     val cells=jalaliMonthGrid(monthTime)
-    Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(1.dp)){
+    Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(1.dp)){
         Column(Modifier.fillMaxWidth().padding(14.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Text("تقویم شمسی",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Ink,modifier=Modifier.weight(1f))
@@ -231,7 +258,7 @@ private fun Header(remaining:Int,completed:Int,total:Int,onSettings:()->Unit,onU
 
 @Composable
 private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->Unit){
-    Card(shape=RoundedCornerShape(21.dp),colors=CardDefaults.cardColors(containerColor=if(task.done)Color(0xFFF0F5F1) else Color.White),elevation=CardDefaults.cardElevation(1.dp)){
+    Card(shape=RoundedCornerShape(21.dp),colors=CardDefaults.cardColors(containerColor=if(task.done)MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(1.dp)){
         Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
             Surface(onClick=onDone,shape=RoundedCornerShape(13.dp),color=if(task.done)Green else Mint){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){Icon(if(task.done)Icons.Default.CheckCircle else Icons.Default.Check,null,tint=if(task.done)Color.White else Green)}}
             Spacer(Modifier.width(11.dp))
@@ -251,7 +278,7 @@ private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->
 
 @Composable
 private fun EmptyState(filter:String){
-    Card(shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+    Card(shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
         Column(Modifier.fillMaxWidth().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally){
             Surface(color=Mint,shape=CircleShape){Box(Modifier.size(70.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.EventAvailable,null,tint=Green,modifier=Modifier.size(34.dp))}}
             Spacer(Modifier.height(15.dp));Text(if(filter=="همه")"هنوز کاری ثبت نشده" else "موردی برای نمایش نیست",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Ink)
