@@ -18,10 +18,10 @@ jobs:
       - name: Download Persian Vazirmatn font
         run: |
           mkdir -p app/src/main/res/font app/src/main/assets
-          curl -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf -o app/src/main/res/font/vazirmatn_regular.ttf
-          curl -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Medium.ttf -o app/src/main/res/font/vazirmatn_medium.ttf
-          curl -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf -o app/src/main/res/font/vazirmatn_bold.ttf
-          curl -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/OFL.txt -o app/src/main/assets/Vazirmatn-OFL.txt
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf -o app/src/main/res/font/vazirmatn_regular.ttf
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Medium.ttf -o app/src/main/res/font/vazirmatn_medium.ttf
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf -o app/src/main/res/font/vazirmatn_bold.ttf
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/OFL.txt -o app/src/main/assets/Vazirmatn-OFL.txt
       - name: Build release APK
         run: |
           gradle assembleDebug -PAPP_VERSION_CODE=${GITHUB_RUN_NUMBER}
