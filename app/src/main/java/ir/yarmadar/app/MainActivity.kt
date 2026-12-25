@@ -72,7 +72,6 @@ fun YarMadarScreen(){
     var showEditor by remember{mutableStateOf(false)}
     var editing by remember{mutableStateOf<TaskItem?>(null)}
     var filter by remember{mutableStateOf("همه")}
-    var selectedCalendarDate by remember{mutableStateOf<Long?>(null)}
     var updateInfo by remember{mutableStateOf<AppUpdate?>(null)}
     var updateNotice by remember{mutableStateOf<String?>(null)}
     var downloadId by remember{mutableStateOf<Long?>(null)}
@@ -154,7 +153,7 @@ fun YarMadarScreen(){
     val todayTasks=tasks.filter{sameDay(it.time,today)}
     val completed=todayTasks.count{it.done}
     val remaining=todayTasks.size-completed
-    val visible=if(selectedCalendarDate!=null) tasks.filter{sameDay(it.time,Calendar.getInstance().apply{timeInMillis=selectedCalendarDate!!})} else when(filter){
+    val visible=when(filter){
         "امروز"->tasks.filter{sameDay(it.time,today)}
         "آینده"->tasks.filter{it.time>endToday(today)&&!it.done}
         "انجام‌شده"->tasks.filter{it.done}
@@ -186,9 +185,6 @@ fun YarMadarScreen(){
                         }
                     )}
                     item{
-                        MonthlyCalendarCard(tasks,selectedCalendarDate,{dayTime->selectedCalendarDate=if(selectedCalendarDate!=null&&sameDay(selectedCalendarDate!!,Calendar.getInstance().apply{timeInMillis=dayTime}))null else dayTime;filter="همه"})
-                    }
-                    item{
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){Text("برنامه‌ها",fontSize=21.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface);Text("همه کارهایت را یک‌جا ببین",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
                             Surface(color=Mint,shape=RoundedCornerShape(12.dp)){Text("${tasks.size} کار",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=Green,fontSize=12.sp,fontWeight=FontWeight.Bold)}
@@ -196,7 +192,7 @@ fun YarMadarScreen(){
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             listOf("همه","امروز","آینده","انجام‌شده").forEach{label->
-                                FilterChip(selected=filter==label,onClick={filter=label;selectedCalendarDate=null},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=MaterialTheme.colorScheme.surface))
+                                FilterChip(selected=filter==label,onClick={filter=label},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=MaterialTheme.colorScheme.surface))
                             }
                         }
                     }
