@@ -42,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 private val Green=Color(0xFF28745C)
 private val Ink=Color(0xFF20352F)
@@ -74,9 +75,67 @@ fun YarMadarScreen(){
     var selectedCalendarDate by remember{mutableStateOf<Long?>(null)}
     var updateInfo by remember{mutableStateOf<AppUpdate?>(null)}
     var updateNotice by remember{mutableStateOf<String?>(null)}
+    var downloadId by remember{mutableStateOf<Long?>(null)}
+    var downloadProgress by remember{mutableStateOf<DownloadProgress?>(null)}
+    var showDownloadProgress by remember{mutableStateOf(false)}
     var showSettings by remember{mutableStateOf(false)}
     var darkMode by remember{mutableStateOf(context.getSharedPreferences("yar_madar_ui",0).getBoolean("dark",false))}
     val scope= rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        val savedId = UpdateManager.savedDownloadId(context)
+        if (savedId != -1L) {
+            downloadId = savedId
+            showDownloadProgress = true
+        }
+    }
+    LaunchedEffect(downloadId) {
+        val id = downloadId ?: return@LaunchedEffect
+        while (true) {
+            val progress = UpdateManager.getProgress(context, id)
+            if (progress == null) {
+                delay(1000)
+                val retry = UpdateManager.getProgress(context, id)
+                if (retry == null) {
+                    downloadProgress = null
+                    downloadId = null
+                    updateNotice = "وضعیت دانلود پیدا نشد. دوباره بررسی و دانلود را انجام بده."
+                    break
+                }
+                downloadProgress = retry
+            } else {
+                downloadProgress = progress
+            }
+            when {
+                progress?.isSuccessful == true -> {
+                    downloadProgress = progress
+                    showDownloadProgress = false
+                    if (UpdateManager.canInstallPackages(context)) {
+                        try {
+                            if (!UpdateManager.installDownloaded(context, id)) {
+                                updateNotice = "فایل دانلود شد اما برای باز کردن نصب‌کننده پیدا نشد. از اعلان دانلود، فایل را باز کن."
+                            }
+                        } catch (_: Exception) {
+                            updateNotice = "باز کردن نصب‌کننده ناموفق بود. فایل دانلودشده را از اعلان‌ها باز کن."
+                        }
+                    } else {
+                        updateNotice = "دانلود کامل شد. برای نصب، مجوز نصب برنامه را فعال کن و دوباره روی فایل دانلودشده بزن."
+                        UpdateManager.openInstallPermission(context)
+                    }
+                    downloadId = null
+                    break
+                }
+                progress?.isFailed == true -> {
+                    UpdateManager.clearDownload(context, id)
+                    downloadProgress = null
+                    showDownloadProgress = false
+                    downloadId = null
+                    updateNotice = "دانلود ناموفق بود (کد خطا: \${progress.reason}). اینترنت را بررسی کن و دوباره تلاش کن."
+                    break
+                }
+                else -> delay(500)
+            }
+        }
+    }
     val backupLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri!=null) try{context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(TaskStore.exportJson(context))};Toast.makeText(context,"نسخه پشتیبان ذخیره شد",Toast.LENGTH_SHORT).show()}catch(e:Exception){Toast.makeText(context,"ذخیره پشتیبان ناموفق بود",Toast.LENGTH_LONG).show()}
     }
@@ -170,9 +229,41 @@ fun YarMadarScreen(){
                 confirmButton={TextButton(onClick={
                     val info=updateInfo
                     updateNotice=null;updateInfo=null
-                    if(info!=null) { if(info.requiresManualInstall) context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/mohammadmmahbieghbal-lgtm/yar-madar-/releases/latest"))) else UpdateManager.downloadAndInstall(context,info.apkUrl) }
-                }){Text(if(updateInfo==null)"باشه" else if(updateInfo?.requiresManualInstall==true)"باز کردن گیت‌هاب" else "دانلود و نصب")}},
+                    if(info!=null) {
+                        if (!UpdateManager.canInstallPackages(context)) {
+                            UpdateManager.openInstallPermission(context)
+                            updateNotice="برای نصب به‌روزرسانی، مجوز «نصب برنامه‌های ناشناس» را فعال کن و دوباره دانلود را بزن."
+                        } else {
+                            try {
+                                val id=UpdateManager.startDownload(context,info.apkUrl)
+                                downloadId=id
+                                downloadProgress=null
+                                showDownloadProgress=true
+                            } catch(e:Exception) {
+                                updateNotice="شروع دانلود ناموفق بود. اتصال اینترنت را بررسی کن و دوباره تلاش کن."
+                            }
+                        }
+                    }
+                }){Text(if(updateInfo==null)"باشه" else "دانلود و نصب")}},
                 dismissButton={if(updateInfo!=null)TextButton(onClick={updateNotice=null;updateInfo=null}){Text("بعداً")}}
+            )
+            if(showDownloadProgress && downloadId!=null) AlertDialog(
+                onDismissRequest={showDownloadProgress=false},
+                title={Text("دریافت به‌روزرسانی",fontWeight=FontWeight.Bold)},
+                text={
+                    Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                        Text("نسخه جدید یار مادر در حال دانلود است. می‌توانی این پنجره را ببندی؛ دانلود ادامه پیدا می‌کند.",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        val p=downloadProgress
+                        if(p!=null){
+                            LinearProgressIndicator(progress={if(p.total>0)p.percent/100f else 0f},modifier=Modifier.fillMaxWidth())
+                            Text("\${p.percent}٪  •  \${android.text.format.Formatter.formatFileSize(context,p.downloaded)} از \${android.text.format.Formatter.formatFileSize(context,p.total)}",fontSize=12.sp)
+                        } else {
+                            LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+                            Text("در حال آماده‌سازی دانلود…",fontSize=12.sp)
+                        }
+                    }
+                },
+                confirmButton={TextButton(onClick={showDownloadProgress=false}){Text("ادامه در پس‌زمینه")}}
             )
             if(showEditor) TaskEditor(editing,{showEditor=false}){title,time,alarm,repeat->
                 val old=editing
