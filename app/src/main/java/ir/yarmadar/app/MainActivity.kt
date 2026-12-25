@@ -178,7 +178,7 @@ fun YarMadarScreen(){
                                 try {
                                     val found=withContext(Dispatchers.IO){UpdateManager.check(context)}
                                     updateInfo=found
-                                    updateNotice=when { found==null -> "برنامه شما به‌روز است 🌿"; found.requiresManualInstall -> "برای فعال شدن به‌روزرسانی خودکار، این نسخه را یک‌بار از گیت‌هاب نصب کنید. اگر نسخه قبلی نصب است، نصب مستقیم ممکن است به‌دلیل امضای متفاوت انجام نشود؛ حذف نسخه قبلی هم اطلاعات ذخیره‌شده را پاک می‌کند. پس از نصب این نسخه، به‌روزرسانی‌های بعدی از داخل برنامه انجام می‌شوند."; else -> "نسخه ${found.versionName} آماده نصب است. پس از دانلود، نصب را تأیید کنید." }
+                                    updateNotice=if(found==null) "برنامه شما به‌روز است 🌿" else "نسخه ${found.versionName} آماده نصب است. پس از دانلود، نصب را تأیید کنید."
                                 } catch(e:Exception) {
                                     updateNotice="بررسی به‌روزرسانی انجام نشد. اتصال اینترنت را بررسی کنید."
                                 }
