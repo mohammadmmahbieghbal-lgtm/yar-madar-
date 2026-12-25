@@ -231,8 +231,8 @@ private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,
                 val c=Calendar.getInstance().apply{timeInMillis=time}
                 TimePickerDialog(context,{_,h,m->time=Calendar.getInstance().apply{timeInMillis=time;set(Calendar.HOUR_OF_DAY,h);set(Calendar.MINUTE,m);set(Calendar.SECOND,0)}.timeInMillis},c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show()
             },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.Alarm,null);Spacer(Modifier.width(8.dp));Text(persianTime(time))}
-            Surface(color=Mint,shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.NotificationsActive,null,tint=Green);Spacer(Modifier.width(8.dp));Text("زنگ یادآوری",Modifier.weight(1f),fontSize=14.sp);Switch(checked=alarm,onCheckedChange={alarm=it})}}
-            Text("برای دریافت زنگ، مجوز اعلان و هشدار دقیق را فعال کنید.",fontSize=11.sp,color=Muted)
+            Surface(color=Mint,shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.NotificationsActive,null,tint=Green);Spacer(Modifier.width(8.dp));Text("زنگ ساعت",Modifier.weight(1f),fontSize=14.sp);Switch(checked=alarm,onCheckedChange={alarm=it})}}
+            Text("در زمان تعیین‌شده، زنگ مثل ساعت پخش می‌شود.",fontSize=11.sp,color=Muted)
         }},
         confirmButton={Button(enabled=title.isNotBlank(),onClick={onSave(title.trim(),time,alarm)},shape=RoundedCornerShape(13.dp)){Text("ذخیره کار")}},
         dismissButton={TextButton(onClick=onDismiss){Text("انصراف")}}
