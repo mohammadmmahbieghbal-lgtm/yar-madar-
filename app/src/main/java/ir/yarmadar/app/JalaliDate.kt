@@ -24,7 +24,7 @@ fun persianTime(time: Long): String {
 }
 
 fun persianDateText(time: Long, withWeekday: Boolean, withTime: Boolean): String {
-    val c = PersianCalendar().apply { timeInMillis = time }
+    val c = persianCalendar().apply { timeInMillis = time }
     val date = "${c.get(Calendar.DAY_OF_MONTH)} ${persianMonths[c.get(Calendar.MONTH)]}"
     val prefix = if (withWeekday) "${persianWeekdays[c.get(Calendar.DAY_OF_WEEK) - 1]}، " else ""
     val clock = if (withTime) "، ${persianTime(time)}" else ""
@@ -32,7 +32,7 @@ fun persianDateText(time: Long, withWeekday: Boolean, withTime: Boolean): String
 }
 
 fun showPersianDatePicker(context: Context, initialTime: Long, onSelected: (Long) -> Unit) {
-    val initial = PersianCalendar().apply { timeInMillis = initialTime }
+    val initial = persianCalendar().apply { timeInMillis = initialTime }
     val currentYear = initial.get(Calendar.YEAR)
     val year = NumberPicker(context).apply {
         minValue = (currentYear - 2).coerceAtLeast(1300)
@@ -56,7 +56,7 @@ fun showPersianDatePicker(context: Context, initialTime: Long, onSelected: (Long
         setFormatter { persianDigits(it.toString()) }
     }
     fun updateDays() {
-        val c = PersianCalendar()
+        val c = persianCalendar()
         c.clear()
         c.set(Calendar.YEAR, year.value)
         c.set(Calendar.MONTH, month.value)
@@ -81,7 +81,7 @@ fun showPersianDatePicker(context: Context, initialTime: Long, onSelected: (Long
         .setTitle("انتخاب تاریخ شمسی")
         .setView(row)
         .setPositiveButton("تأیید") { _, _ ->
-            val selected = PersianCalendar().apply {
+            val selected = persianCalendar().apply {
                 timeInMillis = initialTime
                 set(Calendar.YEAR, year.value)
                 set(Calendar.MONTH, month.value)
