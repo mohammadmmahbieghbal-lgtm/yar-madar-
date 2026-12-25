@@ -38,6 +38,7 @@ fun showPersianDatePicker(context: Context, initialTime: Long, onSelected: (Long
         maxValue = currentYear + 10
         value = currentYear
         wrapSelectorWheel = false
+        setFormatter { persianDigits(it.toString()) }
     }
     val month = NumberPicker(context).apply {
         minValue = 0
@@ -51,6 +52,7 @@ fun showPersianDatePicker(context: Context, initialTime: Long, onSelected: (Long
         maxValue = initial.getActualMaximum(Calendar.DAY_OF_MONTH)
         value = initial.get(Calendar.DAY_OF_MONTH)
         wrapSelectorWheel = false
+        setFormatter { persianDigits(it.toString()) }
     }
     fun updateDays() {
         val c = PersianCalendar()
