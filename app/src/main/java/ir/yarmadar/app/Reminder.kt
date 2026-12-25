@@ -1,5 +1,4 @@
 package ir.yarmadar.app
-
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,55 +12,33 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class TaskItem(val id: Long, val title: String, val time: Long, val hasAlarm: Boolean, val done: Boolean = false)
-
 object TaskStore {
-    private const val PREFS = "yar_madar"
-    private const val KEY = "tasks"
-    fun load(context: Context): MutableList<TaskItem> {
-        val array = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]")
-        return MutableList(array.length()) { i ->
-            val o = array.getJSONObject(i)
-            TaskItem(o.getLong("id"), o.getString("title"), o.getLong("time"), o.optBoolean("alarm"), o.optBoolean("done"))
-        }
-    }
-    fun save(context: Context, tasks: List<TaskItem>) {
-        val array = JSONArray()
-        tasks.forEach { t -> array.put(JSONObject().put("id", t.id).put("title", t.title).put("time", t.time).put("alarm", t.hasAlarm).put("done", t.done)) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
-    }
+ private const val PREFS="yar_madar"; private const val KEY="tasks"
+ fun load(context:Context):MutableList<TaskItem>{ val a=JSONArray(context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(KEY,"[]")?:"[]"); return MutableList(a.length()){i->val o=a.getJSONObject(i);TaskItem(o.getLong("id"),o.getString("title"),o.getLong("time"),o.optBoolean("alarm"),o.optBoolean("done"))} }
+ fun save(context:Context,tasks:List<TaskItem>){val a=JSONArray();tasks.forEach{t->a.put(JSONObject().put("id",t.id).put("title",t.title).put("time",t.time).put("alarm",t.hasAlarm).put("done",t.done))};context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putString(KEY,a.toString()).apply()}
 }
-
 object ReminderScheduler {
-    fun schedule(context: Context, task: TaskItem) {
-        if (!task.hasAlarm || task.done || task.time <= System.currentTimeMillis()) return
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) return
-        val intent = Intent(context, ReminderReceiver::class.java).putExtra("id", task.id).putExtra("title", task.title)
-        val pending = PendingIntent.getBroadcast(context, task.id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, task.time, pending)
-    }
-    fun cancel(context: Context, task: TaskItem) {
-        val pending = PendingIntent.getBroadcast(context, task.id.toInt(), Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
-    }
-    fun rescheduleAll(context: Context) { TaskStore.load(context).forEach { schedule(context, it) } }
+ fun schedule(context:Context,task:TaskItem){
+  if(!task.hasAlarm||task.done||task.time<=System.currentTimeMillis())return
+  val manager=context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+  if(Build.VERSION.SDK_INT>=31&&!manager.canScheduleExactAlarms())return
+  val i=Intent(context,ReminderReceiver::class.java).putExtra("id",task.id).putExtra("title",task.title)
+  val p=PendingIntent.getBroadcast(context,task.id.toInt(),i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  val show=PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  manager.setAlarmClock(AlarmManager.AlarmClockInfo(task.time,show),p)
+ }
+ fun cancel(context:Context,task:TaskItem){val p=PendingIntent.getBroadcast(context,task.id.toInt(),Intent(context,ReminderReceiver::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE);(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(p);(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(task.id.toInt())}
+ fun rescheduleAll(context:Context){TaskStore.load(context).forEach{schedule(context,it)}}
 }
-
-class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = "yar_madar_reminders"
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "یادآوری‌ها", NotificationManager.IMPORTANCE_HIGH))
-        val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("یار مادر")
-            .setContentText(intent.getStringExtra("title") ?: "یادآوری کار")
-            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).build()
-        manager.notify(intent.getLongExtra("id", 1L).toInt(), notification)
-    }
+class ReminderReceiver:BroadcastReceiver(){
+ override fun onReceive(context:Context,intent:Intent){
+  val id=intent.getLongExtra("id",1L);val title=intent.getStringExtra("title")?:"زمان انجام کار رسیده"
+  val alarm=Intent(context,AlarmActivity::class.java).putExtra("id",id).putExtra("title",title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+  val full=PendingIntent.getActivity(context,id.toInt(),alarm,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  val manager=context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager;val channel="yar_madar_alarm"
+  if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(NotificationChannel(channel,"زنگ ساعت",NotificationManager.IMPORTANCE_HIGH))
+  val n=NotificationCompat.Builder(context,channel).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("⏰ یار مادر").setContentText(title).setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setFullScreenIntent(full,true).setContentIntent(full).setOngoing(true).setAutoCancel(false).build()
+  manager.notify(id.toInt(),n)
+ }
 }
-
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) ReminderScheduler.rescheduleAll(context)
-    }
-}
+class BootReceiver:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent?){if(intent?.action==Intent.ACTION_BOOT_COMPLETED)ReminderScheduler.rescheduleAll(context)}}
