@@ -2,6 +2,8 @@ name: Build Android APK
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 permissions:
   contents: write
@@ -30,21 +32,54 @@ jobs:
           download_font fonts/ttf/Vazirmatn-Medium.ttf app/src/main/res/font/vazirmatn_medium.ttf
           download_font fonts/ttf/Vazirmatn-Bold.ttf app/src/main/res/font/vazirmatn_bold.ttf
           download_font OFL.txt app/src/main/assets/Vazirmatn-OFL.txt
-      - name: Keep a stable Android signing key for future in-app updates
+      - name: Restore stable Android signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: yar-madar-debug-keystore-v1
-      - name: Generate stable Android debug key if missing
+      - name: Generate signing key if missing and prepare explicit key path
         run: |
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
             mkdir -p "$HOME/.android"
             keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
           fi
-      - name: Build release APK
+          mkdir -p "$GITHUB_WORKSPACE/.android"
+          cp "$HOME/.android/debug.keystore" "$GITHUB_WORKSPACE/.android/debug.keystore"
+          echo "YAR_MADAR_KEYSTORE=$GITHUB_WORKSPACE/.android/debug.keystore" >> "$GITHUB_ENV"
+          keytool -list -v -keystore "$GITHUB_WORKSPACE/.android/debug.keystore" -storepass android -alias androiddebugkey | grep "SHA256:"
+      - name: Build and verify APK signing certificate
+        shell: bash
         run: |
+          set -euo pipefail
           gradle assembleDebug -PAPP_VERSION_CODE=${GITHUB_RUN_NUMBER}
-          cp app/build/outputs/apk/debug/app-debug.apk Yar-Madar.apk
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          KEY_CERT="$(keytool -list -v -keystore "$YAR_MADAR_KEYSTORE" -storepass android -alias androiddebugkey | grep 'SHA256:' | head -n 1 | grep -Eo '[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31}' | tr -d ':')"
+          "$APKSIGNER" verify --print-certs "$APK" | tee apk-signature.txt
+          APK_CERT="$(grep -Eio '[0-9a-f]{64}' apk-signature.txt | head -n 1 | tr '[:lower:]' '[:upper:]')"
+          echo "Keystore certificate: $KEY_CERT"
+          echo "APK certificate:      $APK_CERT"
+          test -n "$KEY_CERT"
+          test -n "$APK_CERT"
+          test "$KEY_CERT" = "$APK_CERT"
+          for tag in v35 v36; do
+            OLD_APK="/tmp/yar-madar-$tag.apk"
+            if curl --retry 3 --retry-all-errors -fsSL "https://github.com/mohammadmmahbieghbal-lgtm/yar-madar-/releases/download/$tag/Yar-Madar.apk" -o "$OLD_APK"; then
+              OLD_CERT="$("$APKSIGNER" verify --print-certs "$OLD_APK" | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:lower:]' '[:upper:]')"
+              echo "$tag certificate: $OLD_CERT"
+              if [ "$OLD_CERT" = "$APK_CERT" ]; then
+                echo "$tag can be updated in-place with this signing key."
+              else
+                echo "WARNING: $tag uses a different signing key; Android will not accept an in-place update."
+              fi
+            else
+              echo "Could not download $tag for signing comparison."
+            fi
+          done
+          cp "$APK" Yar-Madar.apk
       - uses: actions/upload-artifact@v4
         with:
           name: yar-madar-apk
@@ -52,6 +87,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Publish update release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
