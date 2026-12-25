@@ -137,15 +137,16 @@ object UpdateManager {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         var cursor: Cursor? = null
         return try {
-            cursor = manager.query(DownloadManager.Query().setFilterById(id)) ?: return null
-            if (!cursor.moveToFirst()) return null
+            val resultCursor = manager.query(DownloadManager.Query().setFilterById(id)) ?: return null
+            cursor = resultCursor
+            if (!resultCursor.moveToFirst()) return null
             fun value(column: String): Int {
-                val index = cursor.getColumnIndex(column)
-                return if (index >= 0) cursor.getInt(index) else 0
+                val index = resultCursor.getColumnIndex(column)
+                return if (index >= 0) resultCursor.getInt(index) else 0
             }
             fun longValue(column: String): Long {
-                val index = cursor.getColumnIndex(column)
-                return if (index >= 0) cursor.getLong(index) else 0L
+                val index = resultCursor.getColumnIndex(column)
+                return if (index >= 0) resultCursor.getLong(index) else 0L
             }
             DownloadProgress(
                 id = id,
