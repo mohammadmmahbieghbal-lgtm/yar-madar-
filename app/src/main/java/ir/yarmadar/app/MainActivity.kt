@@ -137,7 +137,7 @@ fun YarMadarScreen(){
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             listOf("همه","امروز","آینده","انجام‌شده").forEach{label->
-                                FilterChip(selected=filter==label,onClick={filter=label;selectedCalendarDate=null},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=Color.White))
+                                FilterChip(selected=filter==label,onClick={filter=label;selectedCalendarDate=null},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=MaterialTheme.colorScheme.surface))
                             }
                         }
                     }
@@ -194,13 +194,13 @@ private fun MonthlyCalendarCard(tasks:List<TaskItem>,selected:Long?,onSelect:(Lo
     Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(1.dp)){
         Column(Modifier.fillMaxWidth().padding(14.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
-                Text("تقویم شمسی",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Ink,modifier=Modifier.weight(1f))
+                Text("تقویم شمسی",fontSize=16.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface,modifier=Modifier.weight(1f))
                 IconButton(onClick={monthTime=jalaliMonthShift(monthTime,-1)}){Icon(Icons.Default.ChevronRight,"ماه قبل",tint=Green)}
                 Text(jalaliMonthTitle(monthTime),fontSize=13.sp,fontWeight=FontWeight.Bold,color=Green)
                 IconButton(onClick={monthTime=jalaliMonthShift(monthTime,1)}){Icon(Icons.Default.ChevronLeft,"ماه بعد",tint=Green)}
             }
             Row(Modifier.fillMaxWidth()){
-                listOf("ش","ی","د","س","چ","پ","ج").forEach{day->Box(Modifier.weight(1f).height(28.dp),contentAlignment=Alignment.Center){Text(day,fontSize=11.sp,color=Muted,fontWeight=FontWeight.Bold)}}
+                listOf("ش","ی","د","س","چ","پ","ج").forEach{day->Box(Modifier.weight(1f).height(28.dp),contentAlignment=Alignment.Center){Text(day,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=FontWeight.Bold)}}
             }
             cells.chunked(7).forEach{week->
                 Row(Modifier.fillMaxWidth()){
@@ -266,7 +266,7 @@ private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->
                 Text(task.title,fontSize=16.sp,fontWeight=FontWeight.Bold,color=if(task.done)Muted else Ink)
                 Spacer(Modifier.height(5.dp))
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Icon(Icons.Default.CalendarMonth,null,tint=Muted,modifier=Modifier.size(14.dp));Spacer(Modifier.width(4.dp));Text(persianDateText(task.time,false,true),fontSize=11.sp,color=Muted)
+                    Icon(Icons.Default.CalendarMonth,null,tint=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.size(14.dp));Spacer(Modifier.width(4.dp));Text(persianDateText(task.time,false,true),fontSize=11.sp,color=Muted)
                     if(task.hasAlarm&&!task.done){Spacer(Modifier.width(8.dp));Icon(Icons.Default.Alarm,null,tint=Color(0xFFB47A36),modifier=Modifier.size(14.dp));Spacer(Modifier.width(3.dp));Text("زنگ",fontSize=11.sp,color=Color(0xFF9A692E))};if(task.repeat!="هرگز"){Spacer(Modifier.width(7.dp));Text(task.repeat,fontSize=10.sp,color=Green)}
                 }
             }
