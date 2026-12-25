@@ -7,6 +7,19 @@ android {
     namespace = "ir.yarmadar.app"
     compileSdk = 35
     defaultConfig { applicationId = "ir.yarmadar.app"; minSdk = 26; targetSdk = 35; versionCode = providers.gradleProperty("APP_VERSION_CODE").orElse("1").get().toInt(); versionName = "1.0." + providers.gradleProperty("APP_VERSION_CODE").orElse("1").get() }
+    signingConfigs {
+        create("stableDebug") {
+            storeFile = file(System.getenv("YAR_MADAR_KEYSTORE") ?: "${System.getProperty("user.home")}/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
