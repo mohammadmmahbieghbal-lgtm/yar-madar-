@@ -104,7 +104,7 @@ fun YarMadarScreen(){
                                 try {
                                     val found=withContext(Dispatchers.IO){UpdateManager.check(context)}
                                     updateInfo=found
-                                    updateNotice=if(found==null)"برنامه شما به‌روز است 🌿" else "نسخه ${found.versionName} آماده نصب است. پس از دانلود، نصب را تأیید کنید."
+                                    updateNotice=when { found==null -> "برنامه شما به‌روز است 🌿"; found.requiresManualInstall -> "برای فعال شدن به‌روزرسانی خودکار، این نسخه را یک‌بار از گیت‌هاب نصب کنید. اگر نسخه قبلی نصب است، نصب مستقیم ممکن است به‌دلیل امضای متفاوت انجام نشود؛ حذف نسخه قبلی هم اطلاعات ذخیره‌شده را پاک می‌کند. پس از نصب این نسخه، به‌روزرسانی‌های بعدی از داخل برنامه انجام می‌شوند."; else -> "نسخه ${found.versionName} آماده نصب است. پس از دانلود، نصب را تأیید کنید." }
                                 } catch(e:Exception) {
                                     updateNotice="بررسی به‌روزرسانی انجام نشد. اتصال اینترنت را بررسی کنید."
                                 }
@@ -139,8 +139,8 @@ fun YarMadarScreen(){
                 confirmButton={TextButton(onClick={
                     val info=updateInfo
                     updateNotice=null;updateInfo=null
-                    if(info!=null) UpdateManager.downloadAndInstall(context,info.apkUrl)
-                }){Text(if(updateInfo==null)"باشه" else "دانلود و نصب")}},
+                    if(info!=null) { if(info.requiresManualInstall) context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/mohammadmmahbieghbal-lgtm/yar-madar-/releases/latest"))) else UpdateManager.downloadAndInstall(context,info.apkUrl) }
+                }){Text(if(updateInfo==null)"باشه" else if(updateInfo?.requiresManualInstall==true)"باز کردن گیت‌هاب" else "دانلود و نصب")}},
                 dismissButton={if(updateInfo!=null)TextButton(onClick={updateNotice=null;updateInfo=null}){Text("بعداً")}}
             )
             if(showEditor) TaskEditor(editing,{showEditor=false}){title,time,alarm->
