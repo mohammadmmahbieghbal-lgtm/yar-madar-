@@ -16,7 +16,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class AppUpdate(val versionCode: Int, val versionName: String, val apkUrl: String)
+data class AppUpdate(val versionCode: Int, val versionName: String, val apkUrl: String, val requiresManualInstall: Boolean)
 
 object UpdateManager {
     private const val RELEASE_API = "https://api.github.com/repos/mohammadmmahbieghbal-lgtm/yar-madar-/releases/latest"
@@ -44,7 +44,7 @@ object UpdateManager {
                 }
             }
             val url = apkUrl ?: return@withContext null
-            AppUpdate(remoteCode, json.optString("name", "نسخه جدید"), url)
+            AppUpdate(remoteCode, json.optString("name", "نسخه جدید"), url, currentCode < 23)
         } finally {
             connection.disconnect()
         }
