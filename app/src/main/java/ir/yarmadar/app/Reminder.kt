@@ -11,11 +11,11 @@ import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class TaskItem(val id: Long, val title: String, val time: Long, val hasAlarm: Boolean, val done: Boolean = false)
+data class TaskItem(val id: Long, val title: String, val time: Long, val hasAlarm: Boolean, val done: Boolean = false, val repeat: String = "هرگز")
 object TaskStore {
  private const val PREFS="yar_madar"; private const val KEY="tasks"
- fun load(context:Context):MutableList<TaskItem>{ val a=JSONArray(context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(KEY,"[]")?:"[]"); return MutableList(a.length()){i->val o=a.getJSONObject(i);TaskItem(o.getLong("id"),o.getString("title"),o.getLong("time"),o.optBoolean("alarm"),o.optBoolean("done"))} }
- fun save(context:Context,tasks:List<TaskItem>){val a=JSONArray();tasks.forEach{t->a.put(JSONObject().put("id",t.id).put("title",t.title).put("time",t.time).put("alarm",t.hasAlarm).put("done",t.done))};context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putString(KEY,a.toString()).apply()}
+ fun load(context:Context):MutableList<TaskItem>{ val a=JSONArray(context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(KEY,"[]")?:"[]"); return MutableList(a.length()){i->val o=a.getJSONObject(i);TaskItem(o.getLong("id"),o.getString("title"),o.getLong("time"),o.optBoolean("alarm"),o.optBoolean("done"), o.optString("repeat", "هرگز"))} }
+ fun save(context:Context,tasks:List<TaskItem>){val a=JSONArray();tasks.forEach{t->a.put(JSONObject().put("id",t.id).put("title",t.title).put("time",t.time).put("alarm",t.hasAlarm).put("done",t.done).put("repeat",t.repeat))};context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putString(KEY,a.toString()).apply()}
 }
 object ReminderScheduler {
  fun schedule(context:Context,task:TaskItem){
@@ -33,6 +33,15 @@ object ReminderScheduler {
 class ReminderReceiver:BroadcastReceiver(){
  override fun onReceive(context:Context,intent:Intent){
   val id=intent.getLongExtra("id",1L);val title=intent.getStringExtra("title")?:"زمان انجام کار رسیده"
+  val tasks=TaskStore.load(context)
+  val task=tasks.firstOrNull{it.id==id}
+  if(task!=null && task.repeat!="هرگز" && !task.done){
+   val calendar=java.util.Calendar.getInstance().apply{timeInMillis=task.time}
+   when(task.repeat){"روزانه"->calendar.add(java.util.Calendar.DAY_OF_YEAR,1);"هفتگی"->calendar.add(java.util.Calendar.WEEK_OF_YEAR,1);"ماهانه"->calendar.add(java.util.Calendar.MONTH,1)}
+   val next=task.copy(time=calendar.timeInMillis)
+   TaskStore.save(context,tasks.map{if(it.id==id)next else it})
+   ReminderScheduler.schedule(context,next)
+  }
   val alarm=Intent(context,AlarmActivity::class.java).putExtra("id",id).putExtra("title",title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
   val full=PendingIntent.getActivity(context,id.toInt(),alarm,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   val manager=context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager;val channel="yar_madar_alarm"
