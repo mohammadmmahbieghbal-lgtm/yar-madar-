@@ -244,7 +244,7 @@ fun YarMadarScreen(){
                             }
                         }
                     }
-                }){Text(if(updateInfo==null)"باشه" else if(updateInfo?.requiresManualInstall==true)"باز کردن گیت‌هاب" else "دانلود و نصب")}},
+                }){Text(if(updateInfo==null)"باشه" else "دانلود و نصب")}},
                 dismissButton={if(updateInfo!=null)TextButton(onClick={updateNotice=null;updateInfo=null}){Text("بعداً")}}
             )
             if(showDownloadProgress && downloadId!=null) AlertDialog(
