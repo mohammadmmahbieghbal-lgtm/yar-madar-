@@ -92,3 +92,28 @@ fun showPersianDatePicker(context: Context, initialTime: Long, onSelected: (Long
         .setNegativeButton("انصراف", null)
         .show()
 }
+
+fun jalaliMonthTitle(time: Long): String {
+    val c = persianCalendar().apply { timeInMillis = time }
+    return persianDigits("${persianMonths[c.get(Calendar.MONTH)]} ${c.get(Calendar.YEAR)}")
+}
+
+fun jalaliMonthGrid(time: Long): List<Int?> {
+    val c = persianCalendar().apply { timeInMillis = time; set(Calendar.DAY_OF_MONTH, 1) }
+    val offset = c.get(Calendar.DAY_OF_WEEK) % 7
+    val count = c.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val cells = MutableList<Int?>(offset) { null }
+    for (day in 1..count) cells.add(day)
+    while (cells.size % 7 != 0) cells.add(null)
+    return cells
+}
+
+fun jalaliMonthShift(time: Long, amount: Int): Long {
+    val c = persianCalendar().apply { timeInMillis = time; set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, amount) }
+    return c.timeInMillis
+}
+
+fun jalaliDayTimestamp(monthTime: Long, day: Int): Long {
+    val c = persianCalendar().apply { timeInMillis = monthTime; set(Calendar.DAY_OF_MONTH, day) }
+    return c.timeInMillis
+}
