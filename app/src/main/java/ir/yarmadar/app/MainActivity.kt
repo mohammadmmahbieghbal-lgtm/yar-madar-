@@ -10,6 +10,7 @@ import android.widget.Toast
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -69,34 +71,47 @@ fun YarMadarScreen(){
     var showEditor by remember{mutableStateOf(false)}
     var editing by remember{mutableStateOf<TaskItem?>(null)}
     var filter by remember{mutableStateOf("همه")}
+    var selectedCalendarDate by remember{mutableStateOf<Long?>(null)}
     var updateInfo by remember{mutableStateOf<AppUpdate?>(null)}
     var updateNotice by remember{mutableStateOf<String?>(null)}
+    var showSettings by remember{mutableStateOf(false)}
+    var darkMode by remember{mutableStateOf(context.getSharedPreferences("yar_madar_ui",0).getBoolean("dark",false))}
     val scope= rememberCoroutineScope()
+    val backupLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri!=null) try{context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(TaskStore.exportJson(context))};Toast.makeText(context,"نسخه پشتیبان ذخیره شد",Toast.LENGTH_SHORT).show()}catch(e:Exception){Toast.makeText(context,"ذخیره پشتیبان ناموفق بود",Toast.LENGTH_LONG).show()}
+    }
+    val restoreLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null) try{
+            val json=context.contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:throw IOException("empty")
+            tasks.forEach{ReminderScheduler.cancel(context,it)}
+            val restored=TaskStore.importJson(context,json)
+            tasks=restored.sortedBy{it.time}
+            ReminderScheduler.rescheduleAll(context)
+            Toast.makeText(context,"اطلاعات بازیابی شد",Toast.LENGTH_SHORT).show()
+        }catch(e:Exception){Toast.makeText(context,"فایل پشتیبان معتبر نیست",Toast.LENGTH_LONG).show()}
+    }
     fun persist(list:List<TaskItem>){tasks=list.sortedBy{it.time};TaskStore.save(context,tasks)}
     val today=Calendar.getInstance()
     val todayTasks=tasks.filter{sameDay(it.time,today)}
     val completed=todayTasks.count{it.done}
     val remaining=todayTasks.size-completed
-    val visible=when(filter){
+    val visible=if(selectedCalendarDate!=null) tasks.filter{sameDay(it.time,Calendar.getInstance().apply{timeInMillis=selectedCalendarDate!!})} else when(filter){
         "امروز"->tasks.filter{sameDay(it.time,today)}
         "آینده"->tasks.filter{it.time>endToday(today)&&!it.done}
         "انجام‌شده"->tasks.filter{it.done}
         else->tasks
     }
     MaterialTheme(
-        colorScheme=lightColorScheme(primary=Green,onPrimary=Color.White,secondary=Color(0xFFDAA66B),background=Canvas,surface=Color.White,onSurface=Ink,onSurfaceVariant=Muted),
+        colorScheme=if(darkMode) darkColorScheme(primary=Color(0xFF70C5A0),onPrimary=Color(0xFF09251A),secondary=Color(0xFFDAA66B),background=Color(0xFF101A17),surface=Color(0xFF1C2A25),onSurface=Color(0xFFE5F1EA),onSurfaceVariant=Color(0xFFB0BFB6)) else lightColorScheme(primary=Green,onPrimary=Color.White,secondary=Color(0xFFDAA66B),background=Canvas,surface=Color.White,onSurface=Ink,onSurfaceVariant=Muted),
         shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp),extraLarge=RoundedCornerShape(30.dp))
     ){
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,androidx.compose.material3.LocalTextStyle provides TextStyle(fontFamily=Vazirmatn)){
-            Scaffold(containerColor=Canvas,floatingActionButton={
+            Scaffold(containerColor=if(darkMode)Color(0xFF101A17) else Canvas,floatingActionButton={
                 ExtendedFloatingActionButton(onClick={editing=null;showEditor=true},containerColor=Green,contentColor=Color.White,shape=RoundedCornerShape(18.dp),icon={Icon(Icons.Default.Add,null)},text={Text("افزودن کار",fontWeight=FontWeight.Bold)})
             }){padding->
                 LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
                     item{Header(remaining,completed,todayTasks.size,
-                        onSettings={
-                            if(Build.VERSION.SDK_INT>=31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.packageName)))
-                            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))
-                        },
+                        onSettings={showSettings=true},
                         onUpdate={
                             updateInfo=null
                             updateNotice="در حال بررسی نسخه جدید…"
@@ -112,14 +127,17 @@ fun YarMadarScreen(){
                         }
                     )}
                     item{
+                        MonthlyCalendarCard(tasks,selectedCalendarDate,{dayTime->selectedCalendarDate=if(selectedCalendarDate!=null&&sameDay(selectedCalendarDate!!,Calendar.getInstance().apply{timeInMillis=dayTime}))null else dayTime;filter="همه"})
+                    }
+                    item{
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            Column(Modifier.weight(1f)){Text("برنامه‌ها",fontSize=21.sp,fontWeight=FontWeight.Bold,color=Ink);Text("همه کارهایت را یک‌جا ببین",fontSize=13.sp,color=Muted)}
+                            Column(Modifier.weight(1f)){Text("برنامه‌ها",fontSize=21.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface);Text("همه کارهایت را یک‌جا ببین",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
                             Surface(color=Mint,shape=RoundedCornerShape(12.dp)){Text("${tasks.size} کار",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=Green,fontSize=12.sp,fontWeight=FontWeight.Bold)}
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             listOf("همه","امروز","آینده","انجام‌شده").forEach{label->
-                                FilterChip(selected=filter==label,onClick={filter=label},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=Color.White))
+                                FilterChip(selected=filter==label,onClick={filter=label;selectedCalendarDate=null},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=MaterialTheme.colorScheme.surface))
                             }
                         }
                     }
@@ -132,6 +150,19 @@ fun YarMadarScreen(){
                     }
                 }
             }
+            if(showSettings) AlertDialog(
+                onDismissRequest={showSettings=false},
+                title={Text("تنظیمات یار مادر",fontWeight=FontWeight.Bold)},
+                text={Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){Text("حالت تاریک",Modifier.weight(1f));Switch(checked=darkMode,onCheckedChange={darkMode=it;context.getSharedPreferences("yar_madar_ui",0).edit().putBoolean("dark",it).apply()})}
+                    Text("پشتیبان‌گیری و بازیابی",fontWeight=FontWeight.Bold)
+                    Text("یک فایل از همه کارها و تنظیمات تکرارشان ذخیره کن یا آن را بازیابی کن.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick={backupLauncher.launch("yar-madar-backup.json")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.SaveAlt,null);Spacer(Modifier.width(8.dp));Text("ساخت نسخه پشتیبان")}
+                    OutlinedButton(onClick={restoreLauncher.launch(arrayOf("application/json","text/*"))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Restore,null);Spacer(Modifier.width(8.dp));Text("بازیابی نسخه پشتیبان")}
+                    OutlinedButton(onClick={if(Build.VERSION.SDK_INT>=31)context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.packageName))) else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Alarm,null);Spacer(Modifier.width(8.dp));Text("مجوز زنگ ساعت")}
+                }},
+                confirmButton={TextButton(onClick={showSettings=false}){Text("بستن")}}
+            )
             if(updateNotice!=null) AlertDialog(
                 onDismissRequest={updateNotice=null;updateInfo=null},
                 title={Text(if(updateInfo==null)"به‌روزرسانی یار مادر" else "نسخه جدید آماده است",fontWeight=FontWeight.Bold)},
@@ -143,14 +174,56 @@ fun YarMadarScreen(){
                 }){Text(if(updateInfo==null)"باشه" else if(updateInfo?.requiresManualInstall==true)"باز کردن گیت‌هاب" else "دانلود و نصب")}},
                 dismissButton={if(updateInfo!=null)TextButton(onClick={updateNotice=null;updateInfo=null}){Text("بعداً")}}
             )
-            if(showEditor) TaskEditor(editing,{showEditor=false}){title,time,alarm->
+            if(showEditor) TaskEditor(editing,{showEditor=false}){title,time,alarm,repeat->
                 val old=editing
-                val item=TaskItem(old?.id?:System.currentTimeMillis(),title,time,alarm,false)
+                val item=TaskItem(old?.id?:System.currentTimeMillis(),title,time,alarm,false,repeat)
                 if(old!=null)ReminderScheduler.cancel(context,old)
                 persist(if(old==null)tasks+item else tasks.map{if(it.id==old.id)item else it})
                 ReminderScheduler.schedule(context,item)
                 showEditor=false
             }
+        }
+    }
+}
+
+
+@Composable
+private fun MonthlyCalendarCard(tasks:List<TaskItem>,selected:Long?,onSelect:(Long)->Unit){
+    var monthTime by remember{mutableLongStateOf(jalaliMonthShift(System.currentTimeMillis(),0))}
+    val cells=jalaliMonthGrid(monthTime)
+    Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(1.dp)){
+        Column(Modifier.fillMaxWidth().padding(14.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text("تقویم شمسی",fontSize=16.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface,modifier=Modifier.weight(1f))
+                IconButton(onClick={monthTime=jalaliMonthShift(monthTime,-1)}){Icon(Icons.Default.ChevronRight,"ماه قبل",tint=Green)}
+                Text(jalaliMonthTitle(monthTime),fontSize=13.sp,fontWeight=FontWeight.Bold,color=Green)
+                IconButton(onClick={monthTime=jalaliMonthShift(monthTime,1)}){Icon(Icons.Default.ChevronLeft,"ماه بعد",tint=Green)}
+            }
+            Row(Modifier.fillMaxWidth()){
+                listOf("ش","ی","د","س","چ","پ","ج").forEach{day->Box(Modifier.weight(1f).height(28.dp),contentAlignment=Alignment.Center){Text(day,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=FontWeight.Bold)}}
+            }
+            cells.chunked(7).forEach{week->
+                Row(Modifier.fillMaxWidth()){
+                    week.forEach{day->
+                        Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp),contentAlignment=Alignment.Center){
+                            if(day!=null){
+                                val stamp=jalaliDayTimestamp(monthTime,day)
+                                val isSelected=selected!=null&&sameDay(selected,Calendar.getInstance().apply{timeInMillis=stamp})
+                                val hasTasks=tasks.any{sameDay(it.time,Calendar.getInstance().apply{timeInMillis=stamp})}
+                                Surface(onClick={onSelect(stamp)},shape=CircleShape,color=if(isSelected)Green else Color.Transparent){
+                                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                            Text(persianDigits(day.toString()),fontSize=12.sp,color=if(isSelected)Color.White else Ink,fontWeight=if(isSelected)FontWeight.Bold else FontWeight.Normal)
+                                            if(hasTasks&&!isSelected)Box(Modifier.padding(top=2.dp).size(4.dp).clip(CircleShape).background(Green))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if(selected!=null){Text("برای لغو فیلتر، دوباره همان روز را انتخاب کنید.",fontSize=10.sp,color=Muted,modifier=Modifier.padding(top=5.dp))}
         }
     }
 }
@@ -185,7 +258,7 @@ private fun Header(remaining:Int,completed:Int,total:Int,onSettings:()->Unit,onU
 
 @Composable
 private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->Unit){
-    Card(shape=RoundedCornerShape(21.dp),colors=CardDefaults.cardColors(containerColor=if(task.done)Color(0xFFF0F5F1) else Color.White),elevation=CardDefaults.cardElevation(1.dp)){
+    Card(shape=RoundedCornerShape(21.dp),colors=CardDefaults.cardColors(containerColor=if(task.done)MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(1.dp)){
         Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
             Surface(onClick=onDone,shape=RoundedCornerShape(13.dp),color=if(task.done)Green else Mint){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){Icon(if(task.done)Icons.Default.CheckCircle else Icons.Default.Check,null,tint=if(task.done)Color.White else Green)}}
             Spacer(Modifier.width(11.dp))
@@ -193,8 +266,8 @@ private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->
                 Text(task.title,fontSize=16.sp,fontWeight=FontWeight.Bold,color=if(task.done)Muted else Ink)
                 Spacer(Modifier.height(5.dp))
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Icon(Icons.Default.CalendarMonth,null,tint=Muted,modifier=Modifier.size(14.dp));Spacer(Modifier.width(4.dp));Text(persianDateText(task.time,false,true),fontSize=11.sp,color=Muted)
-                    if(task.hasAlarm&&!task.done){Spacer(Modifier.width(8.dp));Icon(Icons.Default.Alarm,null,tint=Color(0xFFB47A36),modifier=Modifier.size(14.dp));Spacer(Modifier.width(3.dp));Text("یادآور",fontSize=11.sp,color=Color(0xFF9A692E))}
+                    Icon(Icons.Default.CalendarMonth,null,tint=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.size(14.dp));Spacer(Modifier.width(4.dp));Text(persianDateText(task.time,false,true),fontSize=11.sp,color=Muted)
+                    if(task.hasAlarm&&!task.done){Spacer(Modifier.width(8.dp));Icon(Icons.Default.Alarm,null,tint=Color(0xFFB47A36),modifier=Modifier.size(14.dp));Spacer(Modifier.width(3.dp));Text("زنگ",fontSize=11.sp,color=Color(0xFF9A692E))};if(task.repeat!="هرگز"){Spacer(Modifier.width(7.dp));Text(task.repeat,fontSize=10.sp,color=Green)}
                 }
             }
             IconButton(onClick=onEdit){Icon(Icons.Default.Edit,"ویرایش",tint=Muted,modifier=Modifier.size(19.dp))}
@@ -205,7 +278,7 @@ private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->
 
 @Composable
 private fun EmptyState(filter:String){
-    Card(shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+    Card(shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
         Column(Modifier.fillMaxWidth().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally){
             Surface(color=Mint,shape=CircleShape){Box(Modifier.size(70.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.EventAvailable,null,tint=Green,modifier=Modifier.size(34.dp))}}
             Spacer(Modifier.height(15.dp));Text(if(filter=="همه")"هنوز کاری ثبت نشده" else "موردی برای نمایش نیست",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Ink)
@@ -215,11 +288,13 @@ private fun EmptyState(filter:String){
 }
 
 @Composable
-private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,Boolean)->Unit){
+private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,Boolean,String)->Unit){
     val context=LocalContext.current
     var title by remember{mutableStateOf(initial?.title?:"")}
     var time by remember{mutableLongStateOf(initial?.time?:System.currentTimeMillis()+3600000L)}
     var alarm by remember{mutableStateOf(initial?.hasAlarm?:true)}
+    var repeat by remember{mutableStateOf(initial?.repeat?:"هرگز")}
+    var repeatExpanded by remember{mutableStateOf(false)}
     AlertDialog(onDismissRequest=onDismiss,shape=RoundedCornerShape(26.dp),title={Text(if(initial==null)"کار تازه" else "ویرایش کار",fontWeight=FontWeight.Bold,fontSize=20.sp)},
         text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
             OutlinedTextField(value=title,onValueChange={title=it},label={Text("عنوان کار")},placeholder={Text("مثلاً تماس با پزشک")},singleLine=true,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth())
@@ -233,8 +308,18 @@ private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,
             },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.Alarm,null);Spacer(Modifier.width(8.dp));Text(persianTime(time))}
             Surface(color=Mint,shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.NotificationsActive,null,tint=Green);Spacer(Modifier.width(8.dp));Text("زنگ ساعت",Modifier.weight(1f),fontSize=14.sp);Switch(checked=alarm,onCheckedChange={alarm=it})}}
             Text("در زمان تعیین‌شده، زنگ مثل ساعت پخش می‌شود.",fontSize=11.sp,color=Muted)
+            Box {
+                OutlinedButton(onClick={repeatExpanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){
+                    Icon(Icons.Default.Repeat,null);Spacer(Modifier.width(8.dp));Text("تکرار: $repeat")
+                }
+                DropdownMenu(expanded=repeatExpanded,onDismissRequest={repeatExpanded=false}){
+                    listOf("هرگز","روزانه","هفتگی","ماهانه").forEach{choice->
+                        DropdownMenuItem(text={Text(choice)},onClick={repeat=choice;repeatExpanded=false})
+                    }
+                }
+            }
         }},
-        confirmButton={Button(enabled=title.isNotBlank(),onClick={onSave(title.trim(),time,alarm)},shape=RoundedCornerShape(13.dp)){Text("ذخیره کار")}},
+        confirmButton={Button(enabled=title.isNotBlank(),onClick={onSave(title.trim(),time,alarm,repeat)},shape=RoundedCornerShape(13.dp)){Text("ذخیره کار")}},
         dismissButton={TextButton(onClick=onDismiss){Text("انصراف")}}
     )
 }
