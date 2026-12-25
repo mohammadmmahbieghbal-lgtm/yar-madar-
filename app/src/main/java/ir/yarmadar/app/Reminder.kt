@@ -34,6 +34,14 @@ object ReminderScheduler {
   val show=PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   manager.setAlarmClock(AlarmManager.AlarmClockInfo(task.time,show),p)
  }
+ fun scheduleSnooze(context:Context,task:TaskItem){
+  val manager=context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+  if(Build.VERSION.SDK_INT>=31&&!manager.canScheduleExactAlarms())return
+  val i=Intent(context,ReminderReceiver::class.java).putExtra("id",task.id).putExtra("title",task.title).putExtra("snooze",true)
+  val p=PendingIntent.getBroadcast(context,task.id.toInt() xor Int.MIN_VALUE,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  val show=PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  manager.setAlarmClock(AlarmManager.AlarmClockInfo(task.time,show),p)
+ }
  fun cancel(context:Context,task:TaskItem){val p=PendingIntent.getBroadcast(context,task.id.toInt(),Intent(context,ReminderReceiver::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE);(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(p);(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(task.id.toInt())}
  fun rescheduleAll(context:Context){TaskStore.load(context).forEach{schedule(context,it)}}
 }
@@ -42,7 +50,7 @@ class ReminderReceiver:BroadcastReceiver(){
   val id=intent.getLongExtra("id",1L);val title=intent.getStringExtra("title")?:"زمان انجام کار رسیده"
   val tasks=TaskStore.load(context)
   val task=tasks.firstOrNull{it.id==id}
-  if(task!=null && task.repeat!="هرگز" && !task.done){
+  if(!intent.getBooleanExtra("snooze",false) && task!=null && task.repeat!="هرگز" && !task.done){
    val calendar=java.util.Calendar.getInstance().apply{timeInMillis=task.time}
    when(task.repeat){"روزانه"->calendar.add(java.util.Calendar.DAY_OF_YEAR,1);"هفتگی"->calendar.add(java.util.Calendar.WEEK_OF_YEAR,1);"ماهانه"->calendar.add(java.util.Calendar.MONTH,1)}
    val next=task.copy(time=calendar.timeInMillis)
