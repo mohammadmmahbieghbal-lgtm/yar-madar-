@@ -48,15 +48,23 @@ jobs:
           echo "YAR_MADAR_KEYSTORE=$GITHUB_WORKSPACE/.android/debug.keystore" >> "$GITHUB_ENV"
           keytool -list -v -keystore "$GITHUB_WORKSPACE/.android/debug.keystore" -storepass android -alias androiddebugkey | grep "SHA256:"
       - name: Build and verify APK signing certificate
+        shell: bash
         run: |
+          set -euo pipefail
           gradle assembleDebug -PAPP_VERSION_CODE=${GITHUB_RUN_NUMBER}
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
-          KEY_CERT="$(keytool -list -v -keystore "$YAR_MADAR_KEYSTORE" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':')"
-          APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':')"
+          test -s "$APK"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          KEY_CERT="$(keytool -list -v -keystore "$YAR_MADAR_KEYSTORE" -storepass android -alias androiddebugkey | grep 'SHA256:' | head -n 1 | grep -Eo '[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31}' | tr -d ':')"
+          "$APKSIGNER" verify --print-certs "$APK" | tee apk-signature.txt
+          APK_CERT="$(grep -Eio '[0-9a-f]{64}' apk-signature.txt | head -n 1 | tr '[:lower:]' '[:upper:]')"
           echo "Keystore certificate: $KEY_CERT"
           echo "APK certificate:      $APK_CERT"
-          test -n "$KEY_CERT" && test "$KEY_CERT" = "$APK_CERT"
+          test -n "$KEY_CERT"
+          test -n "$APK_CERT"
+          test "$KEY_CERT" = "$APK_CERT"
           cp "$APK" Yar-Madar.apk
       - uses: actions/upload-artifact@v4
         with:
