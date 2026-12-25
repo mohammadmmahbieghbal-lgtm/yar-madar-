@@ -21,10 +21,15 @@ jobs:
       - name: Download Persian Vazirmatn font
         run: |
           mkdir -p app/src/main/res/font app/src/main/assets
-          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf -o app/src/main/res/font/vazirmatn_regular.ttf
-          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Medium.ttf -o app/src/main/res/font/vazirmatn_medium.ttf
-          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf -o app/src/main/res/font/vazirmatn_bold.ttf
-          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/OFL.txt -o app/src/main/assets/Vazirmatn-OFL.txt
+          download_font() {
+            local path="$1" output="$2"
+            curl --retry 5 --retry-all-errors --retry-delay 2 -fL "https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/$path" -o "$output" ||
+            curl --retry 5 --retry-all-errors --retry-delay 2 -fL "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@master/$path" -o "$output"
+          }
+          download_font fonts/ttf/Vazirmatn-Regular.ttf app/src/main/res/font/vazirmatn_regular.ttf
+          download_font fonts/ttf/Vazirmatn-Medium.ttf app/src/main/res/font/vazirmatn_medium.ttf
+          download_font fonts/ttf/Vazirmatn-Bold.ttf app/src/main/res/font/vazirmatn_bold.ttf
+          download_font OFL.txt app/src/main/assets/Vazirmatn-OFL.txt
       - name: Keep a stable Android signing key for future in-app updates
         uses: actions/cache@v4
         with:
