@@ -44,7 +44,7 @@ object UpdateManager {
                 }
             }
             val url = apkUrl ?: return@withContext null
-            AppUpdate(remoteCode, json.optString("name", "نسخه جدید"), url, currentCode < 23)
+            AppUpdate(remoteCode, json.optString("name", "نسخه جدید"), url, currentCode < 26)
         } finally {
             connection.disconnect()
         }
