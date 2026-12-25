@@ -11,21 +11,28 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
@@ -33,119 +40,173 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-class MainActivity : ComponentActivity() {
-    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    override fun onCreate(savedInstanceState: Bundle?) {
+private val Green=Color(0xFF28745C)
+private val Ink=Color(0xFF20352F)
+private val Mint=Color(0xFFE5F2EB)
+private val Canvas=Color(0xFFF5F7F4)
+private val Muted=Color(0xFF77847D)
+private val Vazirmatn=FontFamily(
+    Font(R.font.vazirmatn_regular,FontWeight.Normal),
+    Font(R.font.vazirmatn_medium,FontWeight.Medium),
+    Font(R.font.vazirmatn_bold,FontWeight.Bold)
+)
+
+class MainActivity:ComponentActivity(){
+    private val askNotifications=registerForActivityResult(ActivityResultContracts.RequestPermission()){}
+    override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        setContent { YarMadarScreen() }
+        if(Build.VERSION.SDK_INT>=33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        setContent{YarMadarScreen()}
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun YarMadarScreen() {
-    val context = LocalContext.current
-    var tasks by remember { mutableStateOf(TaskStore.load(context).sortedBy { it.time }) }
-    var showEditor by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<TaskItem?>(null) }
-    fun persist(updated: List<TaskItem>) { tasks = updated.sortedBy { it.time }; TaskStore.save(context, tasks) }
-
-    MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF477A68), secondary = androidx.compose.ui.graphics.Color(0xFFE2A66A), background = androidx.compose.ui.graphics.Color(0xFFF7F8F4))) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = { TopAppBar(title = { Column {
-                Text("یار مادر", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("برنامه‌ریزی ساده برای هر روز", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } }, actions = { IconButton(onClick = {
-                if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
-            }) { Text("🔔", fontSize = 21.sp) } }) },
-            floatingActionButton = { FloatingActionButton(onClick = { editing = null; showEditor = true }) { Icon(Icons.Default.Add, contentDescription = "افزودن") } }
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
-                Spacer(Modifier.height(12.dp))
-                val today = Calendar.getInstance()
-                val todayTasks = tasks.filter { val c = Calendar.getInstance().apply { timeInMillis = it.time }; c.get(Calendar.YEAR) == today.get(Calendar.YEAR) && c.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) }
-                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text("امروز", color = androidx.compose.ui.graphics.Color.White, fontSize = 18.sp)
-                        Text(todayTasks.count { !it.done }.toString() + " کار باقی‌مانده", color = androidx.compose.ui.graphics.Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+fun YarMadarScreen(){
+    val context=LocalContext.current
+    var tasks by remember{mutableStateOf(TaskStore.load(context).sortedBy{it.time})}
+    var showEditor by remember{mutableStateOf(false)}
+    var editing by remember{mutableStateOf<TaskItem?>(null)}
+    var filter by remember{mutableStateOf("همه")}
+    fun persist(list:List<TaskItem>){tasks=list.sortedBy{it.time};TaskStore.save(context,tasks)}
+    val today=Calendar.getInstance()
+    val todayTasks=tasks.filter{sameDay(it.time,today)}
+    val completed=todayTasks.count{it.done}
+    val remaining=todayTasks.size-completed
+    val visible=when(filter){
+        "امروز"->tasks.filter{sameDay(it.time,today)}
+        "آینده"->tasks.filter{it.time>endToday(today)&&!it.done}
+        "انجام‌شده"->tasks.filter{it.done}
+        else->tasks
+    }
+    MaterialTheme(
+        colorScheme=lightColorScheme(primary=Green,onPrimary=Color.White,secondary=Color(0xFFDAA66B),background=Canvas,surface=Color.White,onSurface=Ink,onSurfaceVariant=Muted),
+        shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp),extraLarge=RoundedCornerShape(30.dp))
+    ){
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,androidx.compose.material3.LocalTextStyle provides TextStyle(fontFamily=Vazirmatn)){
+            Scaffold(containerColor=Canvas,floatingActionButton={
+                ExtendedFloatingActionButton(onClick={editing=null;showEditor=true},containerColor=Green,contentColor=Color.White,shape=RoundedCornerShape(18.dp),icon={Icon(Icons.Default.Add,null)},text={Text("افزودن کار",fontWeight=FontWeight.Bold)})
+            }){padding->
+                LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
+                    item{Header(remaining,completed,todayTasks.size){
+                        if(Build.VERSION.SDK_INT>=31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.packageName)))
+                        else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))
+                    }}
+                    item{
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){Text("برنامه‌ها",fontSize=21.sp,fontWeight=FontWeight.Bold,color=Ink);Text("همه کارهایت را یک‌جا ببین",fontSize=13.sp,color=Muted)}
+                            Surface(color=Mint,shape=RoundedCornerShape(12.dp)){Text("${tasks.size} کار",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=Green,fontSize=12.sp,fontWeight=FontWeight.Bold)}
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            listOf("همه","امروز","آینده","انجام‌شده").forEach{label->
+                                FilterChip(selected=filter==label,onClick={filter=label},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=Color.White))
+                            }
+                        }
                     }
-                }
-                Spacer(Modifier.height(18.dp))
-                Text("کارها و یادآوری‌ها", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                if (tasks.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("هنوز کاری ثبت نشده.\nبرای افزودن کار، دکمه + را بزنید.", fontSize = 17.sp, lineHeight = 28.sp)
-                } else LazyColumn(contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tasks, key = { it.id }) { task ->
+                    if(visible.isEmpty()) item{EmptyState(filter)}
+                    else items(visible,key={it.id}){task->
                         TaskCard(task,
-                            onDone = { val changed = task.copy(done = !task.done); if (changed.done) ReminderScheduler.cancel(context, task) else ReminderScheduler.schedule(context, changed); persist(tasks.map { if (it.id == task.id) changed else it }) },
-                            onEdit = { editing = task; showEditor = true },
-                            onDelete = { ReminderScheduler.cancel(context, task); persist(tasks.filterNot { it.id == task.id }) })
+                            onDone={val changed=task.copy(done=!task.done);if(changed.done)ReminderScheduler.cancel(context,task) else ReminderScheduler.schedule(context,changed);persist(tasks.map{if(it.id==task.id)changed else it}),
+                            onEdit={editing=task;showEditor=true},
+                            onDelete={ReminderScheduler.cancel(context,task);persist(tasks.filterNot{it.id==task.id})})
                     }
                 }
             }
-        }
-        if (showEditor) TaskEditor(editing, { showEditor = false }) { title, time, alarm ->
-            val old = editing
-            val item = TaskItem(old?.id ?: System.currentTimeMillis(), title, time, alarm, false)
-            if (old != null) ReminderScheduler.cancel(context, old)
-            persist(if (old == null) tasks + item else tasks.map { if (it.id == old.id) item else it })
-            ReminderScheduler.schedule(context, item)
-            showEditor = false
+            if(showEditor) TaskEditor(editing,{showEditor=false}){title,time,alarm->
+                val old=editing
+                val item=TaskItem(old?.id?:System.currentTimeMillis(),title,time,alarm,false)
+                if(old!=null)ReminderScheduler.cancel(context,old)
+                persist(if(old==null)tasks+item else tasks.map{if(it.id==old.id)item else it})
+                ReminderScheduler.schedule(context,item)
+                showEditor=false
+            }
         }
     }
 }
 
 @Composable
-fun TaskCard(task: TaskItem, onDone: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = if (task.done) androidx.compose.ui.graphics.Color(0xFFEAF0EB) else MaterialTheme.colorScheme.surface)) {
-        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDone) { Icon(Icons.Default.Check, contentDescription = "انجام شد", tint = if (task.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
-            Column(Modifier.weight(1f)) {
-                Text(task.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(formatDate(task.time) + if (task.hasAlarm && !task.done) "  •  زنگ یادآوری" else "", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Header(remaining:Int,completed:Int,total:Int,onSettings:()->Unit){
+    val date=SimpleDateFormat("EEEE، d MMMM",Locale("fa")).format(Date())
+    Card(shape=RoundedCornerShape(28.dp),elevation=CardDefaults.cardElevation(5.dp),colors=CardDefaults.cardColors(containerColor=Green)){
+        Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF1D5947),Color(0xFF34866A),Color(0xFF63A486))))){
+            Column(Modifier.padding(22.dp).fillMaxWidth()){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){Text("یار مادر",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold);Text(date,color=Color(0xFFDCEFE4),fontSize=13.sp)}
+                    Surface(onClick=onSettings,color=Color(0x33FFFFFF),shape=CircleShape){Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.NotificationsActive,"تنظیم یادآورها",tint=Color.White)}}
+                }
+                Spacer(Modifier.height(24.dp))
+                Text(if(remaining==0)"امروز وقتِ نفس کشیدنه 🌿" else "امروز رو با آرامش پیش ببر",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Medium)
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment=Alignment.Bottom){
+                    Text(remaining.toString(),color=Color.White,fontSize=42.sp,fontWeight=FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp));Text("کار باقی‌مانده",color=Color(0xFFE4F2E9),fontSize=14.sp,modifier=Modifier.padding(bottom=7.dp))
+                    Spacer(Modifier.weight(1f));Text("$completed از $total انجام‌شده",color=Color(0xFFE4F2E9),fontSize=12.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(progress={if(total==0)0f else completed.toFloat()/total},modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=Color.White,trackColor=Color(0x44FFFFFF))
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "ویرایش") }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "حذف") }
         }
     }
 }
 
 @Composable
-fun TaskEditor(initial: TaskItem?, onDismiss: () -> Unit, onSave: (String, Long, Boolean) -> Unit) {
-    val context = LocalContext.current
-    var title by remember { mutableStateOf(initial?.title ?: "") }
-    var time by remember { mutableLongStateOf(initial?.time ?: System.currentTimeMillis() + 3600000L) }
-    var alarm by remember { mutableStateOf(initial?.hasAlarm ?: true) }
-    AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "افزودن کار" else "ویرایش کار", fontWeight = FontWeight.Bold) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان کار") }, singleLine = true)
-            OutlinedButton(onClick = {
-                val c = Calendar.getInstance().apply { timeInMillis = time }
-                DatePickerDialog(context, { _, y, m, d ->
-                    val next = Calendar.getInstance().apply { timeInMillis = time; set(Calendar.YEAR, y); set(Calendar.MONTH, m); set(Calendar.DAY_OF_MONTH, d) }
-                    time = next.timeInMillis
-                }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-            }, modifier = Modifier.fillMaxWidth()) { Text("📅  " + formatDateOnly(time)) }
-            OutlinedButton(onClick = {
-                val c = Calendar.getInstance().apply { timeInMillis = time }
-                TimePickerDialog(context, { _, h, m ->
-                    val next = Calendar.getInstance().apply { timeInMillis = time; set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m); set(Calendar.SECOND, 0) }
-                    time = next.timeInMillis
-                }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
-            }, modifier = Modifier.fillMaxWidth()) { Text("🕒  " + SimpleDateFormat("HH:mm", Locale("fa")).format(Date(time))) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = alarm, onCheckedChange = { alarm = it })
-                Text("زنگ یادآوری فعال باشد", fontSize = 15.sp)
+private fun TaskCard(task:TaskItem,onDone:()->Unit,onEdit:()->Unit,onDelete:()->Unit){
+    Card(shape=RoundedCornerShape(21.dp),colors=CardDefaults.cardColors(containerColor=if(task.done)Color(0xFFF0F5F1) else Color.White),elevation=CardDefaults.cardElevation(1.dp)){
+        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+            Surface(onClick=onDone,shape=RoundedCornerShape(13.dp),color=if(task.done)Green else Mint){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){Icon(if(task.done)Icons.Default.CheckCircle else Icons.Default.Check,null,tint=if(task.done)Color.White else Green)}}
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)){
+                Text(task.title,fontSize=16.sp,fontWeight=FontWeight.Bold,color=if(task.done)Muted else Ink)
+                Spacer(Modifier.height(5.dp))
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Icon(Icons.Default.CalendarMonth,null,tint=Muted,modifier=Modifier.size(14.dp));Spacer(Modifier.width(4.dp));Text(dateText(task.time),fontSize=11.sp,color=Muted)
+                    if(task.hasAlarm&&!task.done){Spacer(Modifier.width(8.dp));Icon(Icons.Default.Alarm,null,tint=Color(0xFFB47A36),modifier=Modifier.size(14.dp));Spacer(Modifier.width(3.dp));Text("یادآور",fontSize=11.sp,color=Color(0xFF9A692E))}
+                }
             }
-            Text("برای زنگ دقیق، مجوز اعلان و هشدارها را فعال کنید.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } },
-        confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(title.trim(), time, alarm) }) { Text("ذخیره") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+            IconButton(onClick=onEdit){Icon(Icons.Default.Edit,"ویرایش",tint=Muted,modifier=Modifier.size(19.dp))}
+            IconButton(onClick=onDelete){Icon(Icons.Default.Delete,"حذف",tint=Color(0xFFB66B68),modifier=Modifier.size(19.dp))}
+        }
+    }
 }
 
-private fun formatDate(time: Long) = SimpleDateFormat("EEEE d MMMM، HH:mm", Locale("fa")).format(Date(time))
-private fun formatDateOnly(time: Long) = SimpleDateFormat("yyyy/MM/dd", Locale("fa")).format(Date(time))
+@Composable
+private fun EmptyState(filter:String){
+    Card(shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+        Column(Modifier.fillMaxWidth().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Surface(color=Mint,shape=CircleShape){Box(Modifier.size(70.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.EventAvailable,null,tint=Green,modifier=Modifier.size(34.dp))}}
+            Spacer(Modifier.height(15.dp));Text(if(filter=="همه")"هنوز کاری ثبت نشده" else "موردی برای نمایش نیست",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Ink)
+            Spacer(Modifier.height(7.dp));Text("با زدن دکمه افزودن کار، برنامه‌ات را مرتب کن.",fontSize=12.sp,color=Muted)
+        }
+    }
+}
+
+@Composable
+private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,Boolean)->Unit){
+    val context=LocalContext.current
+    var title by remember{mutableStateOf(initial?.title?:"")}
+    var time by remember{mutableLongStateOf(initial?.time?:System.currentTimeMillis()+3600000L)}
+    var alarm by remember{mutableStateOf(initial?.hasAlarm?:true)}
+    AlertDialog(onDismissRequest=onDismiss,shape=RoundedCornerShape(26.dp),title={Text(if(initial==null)"کار تازه" else "ویرایش کار",fontWeight=FontWeight.Bold,fontSize=20.sp)},
+        text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+            OutlinedTextField(value=title,onValueChange={title=it},label={Text("عنوان کار")},placeholder={Text("مثلاً تماس با پزشک")},singleLine=true,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth())
+            OutlinedButton(onClick={
+                val c=Calendar.getInstance().apply{timeInMillis=time}
+                DatePickerDialog(context,{_,y,m,d->time=Calendar.getInstance().apply{timeInMillis=time;set(Calendar.YEAR,y);set(Calendar.MONTH,m);set(Calendar.DAY_OF_MONTH,d)}.timeInMillis},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show()
+            },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.CalendarMonth,null);Spacer(Modifier.width(8.dp));Text(dateOnly(time))}
+            OutlinedButton(onClick={
+                val c=Calendar.getInstance().apply{timeInMillis=time}
+                TimePickerDialog(context,{_,h,m->time=Calendar.getInstance().apply{timeInMillis=time;set(Calendar.HOUR_OF_DAY,h);set(Calendar.MINUTE,m);set(Calendar.SECOND,0)}.timeInMillis},c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show()
+            },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.Alarm,null);Spacer(Modifier.width(8.dp));Text(SimpleDateFormat("HH:mm",Locale("fa")).format(Date(time)))}
+            Surface(color=Mint,shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.NotificationsActive,null,tint=Green);Spacer(Modifier.width(8.dp));Text("زنگ یادآوری",Modifier.weight(1f),fontSize=14.sp);Switch(checked=alarm,onCheckedChange={alarm=it})}}
+            Text("برای دریافت زنگ، مجوز اعلان و هشدار دقیق را فعال کنید.",fontSize=11.sp,color=Muted)
+        }},
+        confirmButton={Button(enabled=title.isNotBlank(),onClick={onSave(title.trim(),time,alarm)},shape=RoundedCornerShape(13.dp)){Text("ذخیره کار")}},
+        dismissButton={TextButton(onClick=onDismiss){Text("انصراف")}}
+    )
+}
+
+private fun sameDay(time:Long,day:Calendar):Boolean{val c=Calendar.getInstance().apply{timeInMillis=time};return c.get(Calendar.YEAR)==day.get(Calendar.YEAR)&&c.get(Calendar.DAY_OF_YEAR)==day.get(Calendar.DAY_OF_YEAR)}
+private fun endToday(day:Calendar)=Calendar.getInstance().apply{timeInMillis=day.timeInMillis;set(Calendar.HOUR_OF_DAY,23);set(Calendar.MINUTE,59);set(Calendar.SECOND,59);set(Calendar.MILLISECOND,999)}.timeInMillis
+private fun dateText(time:Long)=SimpleDateFormat("EEEE d MMM، HH:mm",Locale("fa")).format(Date(time))
+private fun dateOnly(time:Long)=SimpleDateFormat("yyyy/MM/dd",Locale("fa")).format(Date(time))
