@@ -69,6 +69,7 @@ fun YarMadarScreen(){
     var showEditor by remember{mutableStateOf(false)}
     var editing by remember{mutableStateOf<TaskItem?>(null)}
     var filter by remember{mutableStateOf("همه")}
+    var selectedCalendarDate by remember{mutableStateOf<Long?>(null)}
     var updateInfo by remember{mutableStateOf<AppUpdate?>(null)}
     var updateNotice by remember{mutableStateOf<String?>(null)}
     val scope= rememberCoroutineScope()
@@ -77,7 +78,7 @@ fun YarMadarScreen(){
     val todayTasks=tasks.filter{sameDay(it.time,today)}
     val completed=todayTasks.count{it.done}
     val remaining=todayTasks.size-completed
-    val visible=when(filter){
+    val visible=if(selectedCalendarDate!=null) tasks.filter{sameDay(it.time,Calendar.getInstance().apply{timeInMillis=selectedCalendarDate!!})} else when(filter){
         "امروز"->tasks.filter{sameDay(it.time,today)}
         "آینده"->tasks.filter{it.time>endToday(today)&&!it.done}
         "انجام‌شده"->tasks.filter{it.done}
@@ -112,6 +113,9 @@ fun YarMadarScreen(){
                         }
                     )}
                     item{
+                        MonthlyCalendarCard(tasks,selectedCalendarDate,{dayTime->selectedCalendarDate=if(selectedCalendarDate!=null&&sameDay(selectedCalendarDate!!,Calendar.getInstance().apply{timeInMillis=dayTime}))null else dayTime;filter="همه"})
+                    }
+                    item{
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){Text("برنامه‌ها",fontSize=21.sp,fontWeight=FontWeight.Bold,color=Ink);Text("همه کارهایت را یک‌جا ببین",fontSize=13.sp,color=Muted)}
                             Surface(color=Mint,shape=RoundedCornerShape(12.dp)){Text("${tasks.size} کار",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=Green,fontSize=12.sp,fontWeight=FontWeight.Bold)}
@@ -119,7 +123,7 @@ fun YarMadarScreen(){
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             listOf("همه","امروز","آینده","انجام‌شده").forEach{label->
-                                FilterChip(selected=filter==label,onClick={filter=label},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=Color.White))
+                                FilterChip(selected=filter==label,onClick={filter=label;selectedCalendarDate=null},label={Text(label,fontSize=12.sp)},shape=RoundedCornerShape(12.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Green,selectedLabelColor=Color.White,containerColor=Color.White))
                             }
                         }
                     }
@@ -151,6 +155,48 @@ fun YarMadarScreen(){
                 ReminderScheduler.schedule(context,item)
                 showEditor=false
             }
+        }
+    }
+}
+
+
+@Composable
+private fun MonthlyCalendarCard(tasks:List<TaskItem>,selected:Long?,onSelect:(Long)->Unit){
+    var monthTime by remember{mutableLongStateOf(jalaliMonthShift(System.currentTimeMillis(),0))}
+    val cells=jalaliMonthGrid(monthTime)
+    Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(1.dp)){
+        Column(Modifier.fillMaxWidth().padding(14.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text("تقویم شمسی",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Ink,modifier=Modifier.weight(1f))
+                IconButton(onClick={monthTime=jalaliMonthShift(monthTime,-1)}){Icon(Icons.Default.ChevronRight,"ماه قبل",tint=Green)}
+                Text(jalaliMonthTitle(monthTime),fontSize=13.sp,fontWeight=FontWeight.Bold,color=Green)
+                IconButton(onClick={monthTime=jalaliMonthShift(monthTime,1)}){Icon(Icons.Default.ChevronLeft,"ماه بعد",tint=Green)}
+            }
+            Row(Modifier.fillMaxWidth()){
+                listOf("ش","ی","د","س","چ","پ","ج").forEach{day->Box(Modifier.weight(1f).height(28.dp),contentAlignment=Alignment.Center){Text(day,fontSize=11.sp,color=Muted,fontWeight=FontWeight.Bold)}}
+            }
+            cells.chunked(7).forEach{week->
+                Row(Modifier.fillMaxWidth()){
+                    week.forEach{day->
+                        Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp),contentAlignment=Alignment.Center){
+                            if(day!=null){
+                                val stamp=jalaliDayTimestamp(monthTime,day)
+                                val isSelected=selected!=null&&sameDay(selected,Calendar.getInstance().apply{timeInMillis=stamp})
+                                val hasTasks=tasks.any{sameDay(it.time,Calendar.getInstance().apply{timeInMillis=stamp})}
+                                Surface(onClick={onSelect(stamp)},shape=CircleShape,color=if(isSelected)Green else Color.Transparent){
+                                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                            Text(persianDigits(day.toString()),fontSize=12.sp,color=if(isSelected)Color.White else Ink,fontWeight=if(isSelected)FontWeight.Bold else FontWeight.Normal)
+                                            if(hasTasks&&!isSelected)Box(Modifier.padding(top=2.dp).size(4.dp).clip(CircleShape).background(Green))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if(selected!=null){Text("برای لغو فیلتر، دوباره همان روز را انتخاب کنید.",fontSize=10.sp,color=Muted,modifier=Modifier.padding(top=5.dp))}
         }
     }
 }
@@ -215,7 +261,7 @@ private fun EmptyState(filter:String){
 }
 
 @Composable
-private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,Boolean)->Unit){
+private fun TaskEditor(initial:TaskItem?,onDismiss:()->Unit,onSave:(String,Long,Boolean,String)->Unit){
     val context=LocalContext.current
     var title by remember{mutableStateOf(initial?.title?:"")}
     var time by remember{mutableLongStateOf(initial?.time?:System.currentTimeMillis()+3600000L)}
