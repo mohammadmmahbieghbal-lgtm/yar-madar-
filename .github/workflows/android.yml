@@ -65,6 +65,20 @@ jobs:
           test -n "$KEY_CERT"
           test -n "$APK_CERT"
           test "$KEY_CERT" = "$APK_CERT"
+          for tag in v35 v36; do
+            OLD_APK="/tmp/yar-madar-$tag.apk"
+            if curl --retry 3 --retry-all-errors -fsSL "https://github.com/mohammadmmahbieghbal-lgtm/yar-madar-/releases/download/$tag/Yar-Madar.apk" -o "$OLD_APK"; then
+              OLD_CERT="$("$APKSIGNER" verify --print-certs "$OLD_APK" | grep -Eio '[0-9a-f]{64}' | head -n 1 | tr '[:lower:]' '[:upper:]')"
+              echo "$tag certificate: $OLD_CERT"
+              if [ "$OLD_CERT" = "$APK_CERT" ]; then
+                echo "$tag can be updated in-place with this signing key."
+              else
+                echo "WARNING: $tag uses a different signing key; Android will not accept an in-place update."
+              fi
+            else
+              echo "Could not download $tag for signing comparison."
+            fi
+          done
           cp "$APK" Yar-Madar.apk
       - uses: actions/upload-artifact@v4
         with:
