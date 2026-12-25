@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "ir.yarmadar.app"
     compileSdk = 35
-    defaultConfig { applicationId = "ir.yarmadar.app"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "1.0" }
+    defaultConfig { applicationId = "ir.yarmadar.app"; minSdk = 26; targetSdk = 35; versionCode = providers.gradleProperty("APP_VERSION_CODE").orElse("1").get().toInt(); versionName = "1.0." + providers.gradleProperty("APP_VERSION_CODE").orElse("1").get() }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
