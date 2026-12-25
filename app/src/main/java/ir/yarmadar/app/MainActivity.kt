@@ -78,6 +78,7 @@ fun YarMadarScreen(){
     var downloadProgress by remember{mutableStateOf<DownloadProgress?>(null)}
     var showDownloadProgress by remember{mutableStateOf(false)}
     var showSettings by remember{mutableStateOf(false)}
+    var showVip by remember{mutableStateOf(false)}
     var darkMode by remember{mutableStateOf(context.getSharedPreferences("yar_madar_ui",0).getBoolean("dark",false))}
     val scope= rememberCoroutineScope()
     LaunchedEffect(Unit) {
@@ -170,6 +171,7 @@ fun YarMadarScreen(){
                 LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
                     item{Header(remaining,completed,todayTasks.size,
                         onSettings={showSettings=true},
+                        onVip={showVip=true},
                         onUpdate={
                             updateInfo=null
                             updateNotice="در حال بررسی نسخه جدید…"
@@ -205,6 +207,7 @@ fun YarMadarScreen(){
                     }
                 }
             }
+            if(showVip) VipDialog(onDismiss={showVip=false})
             if(showSettings) AlertDialog(
                 onDismissRequest={showSettings=false},
                 title={Text("تنظیمات یار مادر",fontWeight=FontWeight.Bold)},
@@ -275,6 +278,59 @@ fun YarMadarScreen(){
 
 
 @Composable
+private fun VipDialog(onDismiss:()->Unit){
+    AlertDialog(
+        onDismissRequest=onDismiss,
+        shape=RoundedCornerShape(28.dp),
+        title={
+            Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.fillMaxWidth()){
+                Surface(color=Color(0xFFFFF1D6),shape=CircleShape){
+                    Box(Modifier.size(58.dp),contentAlignment=Alignment.Center){
+                        Icon(Icons.Default.WorkspacePremium,null,tint=Color(0xFFB47A28),modifier=Modifier.size(32.dp))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("یار مادر VIP",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Green)
+                Text("آرامش بیشتر، مدیریت هوشمندتر",fontSize=12.sp,color=Muted)
+            }
+        },
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("با امکانات ویژه، برنامه‌ریزی روزانه را ساده‌تر کن:",fontSize=13.sp,fontWeight=FontWeight.Medium,color=Ink)
+                listOf(
+                    Icons.Default.Mic to "ثبت کارها با گفتار",
+                    Icons.Default.Widgets to "ویجت کارهای امروز روی صفحه گوشی",
+                    Icons.Default.Insights to "آمار پیشرفت هفتگی و ماهانه",
+                    Icons.Default.NotificationsActive to "یادآورهای هوشمند و چندمرحله‌ای",
+                    Icons.Default.Palette to "رنگ‌ها و ظاهرهای اختصاصی"
+                ).forEach{(icon,label)->
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                        Surface(color=Mint,shape=RoundedCornerShape(10.dp)){
+                            Box(Modifier.size(34.dp),contentAlignment=Alignment.Center){Icon(icon,null,tint=Green,modifier=Modifier.size(19.dp))}
+                        }
+                        Text(label,fontSize=12.sp,color=Ink)
+                    }
+                }
+                HorizontalDivider(color=Color(0xFFE7ECE8))
+                Text("روش خرید دلخواهت را انتخاب خواهی کرد:",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Ink)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(Mint).padding(11.dp)){
+                        Text("خرید دائمی",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Green)
+                        Text("یک‌بار پرداخت، همیشه VIP",fontSize=10.sp,color=Muted)
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(Color(0xFFFFF3DF)).padding(11.dp)){
+                        Text("اشتراک یک‌ماهه",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color(0xFF9A6727))
+                        Text("دسترسی VIP برای ۳۰ روز",fontSize=10.sp,color=Muted)
+                    }
+                }
+                Text("قیمت‌گذاری در سطح متوسط انجام می‌شود. خرید از مایکت پس از اتصال رسمی پرداخت فعال خواهد شد.",fontSize=11.sp,color=Muted)
+            }
+        },
+        confirmButton={TextButton(onClick=onDismiss){Text("متوجه شدم")}}
+    )
+}
+
+@Composable
 private fun MonthlyCalendarCard(tasks:List<TaskItem>,selected:Long?,onSelect:(Long)->Unit){
     var monthTime by remember{mutableLongStateOf(jalaliMonthShift(System.currentTimeMillis(),0))}
     val cells=jalaliMonthGrid(monthTime)
@@ -316,16 +372,17 @@ private fun MonthlyCalendarCard(tasks:List<TaskItem>,selected:Long?,onSelect:(Lo
 }
 
 @Composable
-private fun Header(remaining:Int,completed:Int,total:Int,onSettings:()->Unit,onUpdate:()->Unit){
+private fun Header(remaining:Int,completed:Int,total:Int,onSettings:()->Unit,onUpdate:()->Unit,onVip:()->Unit){
     val date=persianDateText(System.currentTimeMillis(),true,false)
     Card(shape=RoundedCornerShape(28.dp),elevation=CardDefaults.cardElevation(5.dp),colors=CardDefaults.cardColors(containerColor=Green)){
         Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF1D5947),Color(0xFF34866A),Color(0xFF63A486))))){
             Column(Modifier.padding(22.dp).fillMaxWidth()){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f)){Text("یار مادر",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold);Text(date,color=Color(0xFFDCEFE4),fontSize=13.sp)}
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Surface(onClick=onUpdate,color=Color(0x33FFFFFF),shape=CircleShape){Box(Modifier.size(44.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.SystemUpdateAlt,"بررسی به‌روزرسانی",tint=Color.White)}}
-                        Surface(onClick=onSettings,color=Color(0x33FFFFFF),shape=CircleShape){Box(Modifier.size(44.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.NotificationsActive,"تنظیم یادآورها",tint=Color.White)}}
+                    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        Surface(onClick=onVip,color=Color(0x33FFFFFF),shape=CircleShape){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.WorkspacePremium,"ویژه یار مادر",tint=Color(0xFFFFD98A))}}
+                        Surface(onClick=onUpdate,color=Color(0x33FFFFFF),shape=CircleShape){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.SystemUpdateAlt,"بررسی به‌روزرسانی",tint=Color.White)}}
+                        Surface(onClick=onSettings,color=Color(0x33FFFFFF),shape=CircleShape){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.NotificationsActive,"تنظیمات",tint=Color.White)}}
                     }
                 }
                 Spacer(Modifier.height(24.dp))
